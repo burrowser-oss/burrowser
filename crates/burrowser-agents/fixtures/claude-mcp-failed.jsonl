@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","session_id":"0b9e","tools":[],"mcp_servers":[{"name":"burrowser","status":"failed"}],"model":"claude-sonnet-4-5"}
+{"type":"assistant","message":{"id":"msg_x","content":[{"type":"text","text":"I can't reach the Burrowser tools."}]},"session_id":"0b9e"}
+{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":900,"session_id":"0b9e","total_cost_usd":0.002}

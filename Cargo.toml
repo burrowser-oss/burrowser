@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+# crates/* holds burrowser-core (engine, MCP server) and burrowser-agents (agent adapters).
+members = ["crates/*", "src-tauri"]
+
+[workspace.package]
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/burrowser-oss/burrowser"
+homepage = "https://burrowser.com"
+version = "0.1.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

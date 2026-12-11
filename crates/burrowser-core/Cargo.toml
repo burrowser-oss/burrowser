@@ -1,0 +1,46 @@
+[package]
+name = "burrowser-core"
+description = "Burrowser core: kernel launcher, presence, handoff and MCP server"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+async-trait = "0.1"
+axum = "0.8"
+base64 = "0.22"
+dirs = "6"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+http = "1"
+hyper-util = { version = "0.1", features = ["client-proxy", "client-proxy-system"] }
+iana-time-zone = "0.1"
+log = "0.4"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "socks", "system-proxy"] }
+rmcp = { version = "3.12", features = ["server", "macros", "transport-streamable-http-server"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+sys-locale = "0.3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "net", "sync", "fs", "io-util"] }
+tokio-tungstenite = "0.30"
+tokio-util = "0.7"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_UI_HiDpi"] }
+
+[dev-dependencies]
+axum = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "socks"] }
+tokio = { version = "1", features = ["test-util"] }
+tempfile = "3"
+rmcp = { version = "3.12", features = ["client", "transport-streamable-http-client-reqwest"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }

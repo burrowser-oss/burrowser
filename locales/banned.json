@@ -1,0 +1,11 @@
+{
+  "en": ["multi-account", "multi account", "multiaccount", "bypass", "undetectable", "undetected", "untraceable", "stealth", "camouflage"],
+  "zh-CN": ["stealth", "bypass", "undetectable", "多账号", "多账户", "多开浏览器", "多开工具", "多开软件", "防关联", "绕过", "规避", "不可检测", "无法被检测", "不会被检测", "隐身", "隐匿", "伪装"],
+  "zh-TW": ["stealth", "bypass", "undetectable", "多帳號", "多帳戶", "多開瀏覽器", "多開工具", "多開軟體", "防關聯", "繞過", "規避", "無法被偵測", "不可偵測", "不會被偵測", "隱身", "隱匿", "偽裝"],
+  "ja": ["stealth", "bypass", "undetectable", "マルチアカウント", "複垢", "多重アカウント", "バイパス", "検出回避", "検知回避", "制限回避", "すり抜け", "検出されないブラウザ", "検知されないブラウザ", "検出不可能", "ステルス", "偽装"],
+  "ko": ["stealth", "bypass", "undetectable", "멀티 계정", "멀티계정", "다중 계정", "다계정", "우회", "탐지 불가", "감지 불가", "탐지되지 않는 브라우저", "감지되지 않는 브라우저", "탐지를 피", "감지를 피", "스텔스", "위장"],
+  "es": ["stealth", "bypass", "undetectable", "multicuenta", "multi-cuenta", "eludir", "evadir", "burlar", "indetectable", "sigilo", "camuflaje"],
+  "pt-BR": ["stealth", "bypass", "undetectable", "multicontas", "multiconta", "multi-conta", "contornar", "burlar", "driblar", "indetectável", "furtivo", "furtiva", "camuflagem"],
+  "de": ["stealth", "bypass", "undetectable", "Multi-Account", "Multiaccount", "Mehrfachkonten", "Umgehung", "umgeht", "zu umgehen", "unentdeckbar", "nicht nachweisbar", "getarnt", "Tarnung", "Tarnmodus"],
+  "fr": ["stealth", "bypass", "undetectable", "multi-compte", "multicompte", "contourner", "contournement", "indétectable", "furtif", "furtive", "furtivité", "camouflage"]
+}

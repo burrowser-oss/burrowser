@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burrowser design system</title>
+<link rel="icon" href="logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>
+  // #dark or #light forces a theme (used for screenshots); otherwise follow the OS.
+  const t = location.hash.slice(1);
+  if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; }
+  .page { max-width: var(--bw-page-max); margin: 0 auto; padding: 0 var(--bw-page-gutter) var(--bw-space-24); }
+
+  /* Masthead */
+  .mast { display: flex; align-items: center; justify-content: space-between; padding: var(--bw-space-6) 0; }
+  .mast__logo { height: 30px; }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--bw-space-12);
+    align-items: end;
+    padding: var(--bw-space-12) 0 var(--bw-space-16);
+    border-bottom: 1px solid var(--bw-border);
+  }
+  .hero .bw-display { margin: 0 0 var(--bw-space-6); max-width: 11ch; }
+  .hero .bw-lead { margin: 0 0 var(--bw-space-8); max-width: 44ch; }
+  .hero__ctas { display: flex; gap: var(--bw-space-3); flex-wrap: wrap; align-items: center; }
+  .hero__stage { display: grid; justify-items: center; }
+
+  /* Sections */
+  .sec { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--bw-space-8); padding: var(--bw-space-16) 0 0; }
+  .sec__head .bw-h3 { margin-bottom: var(--bw-space-2); }
+  .sec__head p { margin: 0; font-size: var(--bw-text-sm); color: var(--bw-text-muted); line-height: var(--bw-leading-ui); }
+  .stack { display: grid; gap: var(--bw-space-6); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--bw-space-3); align-items: center; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bw-space-5); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bw-space-5); }
+  .cap { font-size: var(--bw-text-xs); color: var(--bw-text-subtle); margin-top: var(--bw-space-2); }
+
+  /* Swatches */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--bw-space-3); }
+  .sw { border-radius: var(--bw-radius-lg); overflow: hidden; border: 1px solid var(--bw-border); background: var(--bw-surface); }
+  .sw__chip { height: 4.25rem; border-bottom: 1px solid var(--bw-border); }
+  .sw__meta { padding: var(--bw-space-2) var(--bw-space-3) var(--bw-space-2-5); display: grid; gap: 1px; }
+  .sw__name { font-size: var(--bw-text-sm); font-weight: var(--bw-weight-semibold); }
+  .sw__var, .sw__hex { font-size: var(--bw-text-xs); color: var(--bw-text-muted); }
+  .sw__hex { font-variant-numeric: tabular-nums; }
+  .brandband { display: grid; grid-template-columns: 2fr 1.3fr 1fr 0.6fr; height: 7rem; border-radius: var(--bw-radius-xl); overflow: hidden; margin-bottom: var(--bw-space-3); }
+  .brandband > div { padding: var(--bw-space-3) var(--bw-space-4); display: flex; flex-direction: column; justify-content: flex-end; font-size: var(--bw-text-sm); font-weight: var(--bw-weight-semibold); }
+  .brandband small { font-weight: var(--bw-weight-regular); opacity: 0.75; }
+
+  /* Type specimen */
+  .type { display: grid; gap: var(--bw-space-5); }
+  .type__row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--bw-space-5); align-items: baseline; padding-bottom: var(--bw-space-5); border-bottom: 1px solid var(--bw-border); }
+  .type__row:last-child { border-bottom: 0; }
+  .type__spec { font-size: var(--bw-text-xs); color: var(--bw-text-muted); line-height: 1.5; }
+  .type__spec b { display: block; color: var(--bw-text); font-weight: var(--bw-weight-semibold); }
+  .type p { margin: 0; }
+  .type .bw-display { font-size: var(--bw-text-6xl); }
+
+  /* Logo tiles */
+  .logos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--bw-space-3); }
+  .tile { border-radius: var(--bw-radius-lg); border: 1px solid var(--bw-border); background: var(--bw-surface); display: grid; place-items: center; min-height: 10rem; padding: var(--bw-space-4); position: relative; }
+  .tile--wide { grid-column: span 3; }
+  .tile--paper { background: #fff; }
+  .tile--paper .tile__cap { color: #8a84a0; }
+  .tile--night { background: var(--bw-brand-night); border-color: transparent; }
+  .tile--glow { background: var(--bw-glow); border-color: transparent; }
+  .tile__cap { position: absolute; left: var(--bw-space-3); bottom: var(--bw-space-2); font-size: var(--bw-text-xs); color: var(--bw-text-subtle); }
+  .tile--night .tile__cap { color: #8c84a8; }
+  .tile--glow .tile__cap { color: #7a5200; }
+  .sizes { display: flex; gap: var(--bw-space-4); align-items: end; }
+  .menubar { display: flex; gap: 14px; align-items: center; padding: 5px 14px; border-radius: 6px; background: #e4e2ea; }
+  .menubar--dark { background: #2a2733; }
+  .menubar--dark img { filter: invert(1); }
+  .menubar span { font: 500 13px var(--bw-font-text); color: #222; }
+  .menubar--dark span { color: #eee; }
+
+  /* Mini window frame for client components */
+  .win { border-radius: var(--bw-radius-xl); border: 1px solid var(--bw-border); background: var(--bw-bg); box-shadow: var(--bw-shadow-2); overflow: hidden; }
+  .win__bar { display: flex; align-items: center; gap: var(--bw-space-3); padding: var(--bw-space-2-5) var(--bw-space-4); border-bottom: 1px solid var(--bw-border); background: var(--bw-surface); }
+  .win__dots { display: flex; gap: 6px; }
+  .win__dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--bw-border-strong); }
+  .win__title { font-size: var(--bw-text-sm); font-weight: var(--bw-weight-semibold); }
+  .win__body { padding: var(--bw-space-6); }
+  .identity { display: flex; gap: var(--bw-space-3); align-items: center; }
+  .identity__name { font-weight: var(--bw-weight-semibold); font-size: var(--bw-text-md); line-height: 1.3; }
+  .identity__sub { font-size: var(--bw-text-sm); color: var(--bw-text-muted); line-height: 1.3; }
+  .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--bw-space-5); padding-top: var(--bw-space-4); border-top: 1px solid var(--bw-border); }
+  .sites { display: flex; gap: 6px; }
+  .sites span { width: 22px; height: 22px; border-radius: 6px; background: var(--bw-surface-sunken); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--bw-text-muted); }
+
+  .note { font-size: var(--bw-text-sm); color: var(--bw-text-muted); max-width: var(--bw-measure); margin: 0; }
+  .demo-state { display: grid; gap: var(--bw-space-2); justify-items: start; }
+
+  @media (max-width: 900px) {
+    .hero, .sec { grid-template-columns: 1fr; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .logos { grid-template-columns: repeat(2, 1fr); }
+    .tile--wide { grid-column: span 2; }
+  }
+</style>
+</head>
+<body class="bw-root">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 4 6.5 15.5 2.2-6.3 6.3-2.2L5 4Z"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z"/><circle cx="12" cy="12.5" r="3.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></symbol>
+    <symbol id="i-eyes" viewBox="0 0 24 24"><path fill="currentColor" d="M3 20v-5.5a9 9 0 0 1 18 0V20h-3.2v-4.6a5.8 5.8 0 0 0-11.6 0V20H3Z"/><circle fill="currentColor" cx="9.7" cy="15.2" r="1.7"/><circle fill="currentColor" cx="14.3" cy="15.2" r="1.7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header class="mast">
+    <span><img class="mast__logo bw-on-light" src="logo/lockup.svg" alt="Burrowser"><img class="mast__logo bw-on-dark" src="logo/lockup-dark.svg" alt="Burrowser"></span>
+    <span class="bw-small" id="theme-label">Design system, light</span>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1 class="bw-display">Let your AI agent run multiple browser identities.</h1>
+      <p class="bw-lead">Each identity is a real browser for one of your accounts. It stays signed in, runs your tasks in the background, and only comes up when it needs you. Works with Claude Code, Codex, OpenClaw and more.</p>
+      <div class="hero__ctas">
+        <a class="bw-btn bw-btn--ink bw-btn--pill bw-btn--lg" href="#"><svg><use href="#i-download"/></svg>Download for Mac</a>
+        <a class="bw-btn bw-btn--secondary bw-btn--pill bw-btn--lg" href="#">Connect an agent</a>
+      </div>
+    </div>
+    <div class="hero__stage">
+      <div class="bw-handoff" role="dialog" aria-labelledby="ho-title">
+        <div class="bw-handoff__eyes" aria-hidden="true"><span></span><span></span></div>
+        <div class="bw-handoff__who"><span class="bw-avatar bw-avatar--sm" style="background:#2e2669;color:#d9d2ff">W</span>Work identity, asked by Claude Code</div>
+        <h2 class="bw-handoff__title" id="ho-title">Sign in to LinkedIn</h2>
+        <p class="bw-handoff__text">Claude Code is waiting on you. Sign in in the window, then hand it back.</p>
+        <div class="bw-handoff__site"><svg width="14" height="14"><use href="#i-lock"/></svg>linkedin.com/login</div>
+        <div class="bw-handoff__actions">
+          <button class="bw-btn bw-btn--glow bw-btn--lg">Open the window</button>
+          <button class="bw-btn bw-btn--ghost">Not now</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Color -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Color</h2><p>Daylight: white, sky and ink. Glow belongs to one meaning: a person is needed.</p></div>
+    <div>
+      <div class="brandband">
+        <div style="background:#0b0f17;color:#f7f9fc">Ink<small>#0B0F17</small></div>
+        <div style="background:#2e9bf0;color:#fff">Mound<small>#2E9BF0</small></div>
+        <div style="background:#ffb224;color:#2a1a00">Glow<small>#FFB224</small></div>
+        <div style="background:linear-gradient(180deg,#7cc8ff,#eaf6ff);color:#0b0f17">Sky<small>#7CC8FF to #EAF6FF</small></div>
+      </div>
+      <div class="swatches" id="swatches"></div>
+    </div>
+  </section>
+
+  <!-- Type -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Type</h2><p>Inter Tight for display, Inter for everything you read, Geist Mono only for real code and arguments.</p></div>
+    <div class="type">
+      <div class="type__row"><div class="type__spec"><b>Display</b>Inter Tight 600, 72, -3.5%</div><p class="bw-display">Peeks out when it needs you</p></div>
+      <div class="type__row"><div class="type__spec"><b>H1</b>Inter Tight 600, 64</div><p class="bw-h1">Stays signed in</p></div>
+      <div class="type__row"><div class="type__spec"><b>H2</b>Inter Tight 600, 36</div><p class="bw-h2">One identity for every account you use</p></div>
+      <div class="type__row"><div class="type__spec"><b>H3</b>Inter Tight 600, 22</div><p class="bw-h3">Works in the background, calls you when it matters</p></div>
+      <div class="type__row"><div class="type__spec"><b>Body</b>Inter 400, 16/1.58</div><p style="max-width:var(--bw-measure)">Your agent opens pages, fills forms and reads what it finds, in a real browser that keeps its cookies and history between runs. When a site asks for a password or a code, Burrowser brings the window to you and waits.</p></div>
+      <div class="type__row"><div class="type__spec"><b>UI</b>Inter 520, 13 and 15</div><p style="font-size:var(--bw-text-md);font-weight:var(--bw-weight-medium)">Hand back to agent <span class="bw-small" style="margin-left:1rem">Last used 4 minutes ago</span></p></div>
+      <div class="type__row"><div class="type__spec"><b>Mono</b>Geist Mono 400, 12</div><p><code class="bw-code">browser.click({ selector: "button[type=submit]" })</code></p></div>
+    </div>
+  </section>
+
+  <!-- Logo -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Logo</h2><p>A mound with a burrow cut into it, and two eyes looking out. The eyes are the only glow in the mark.</p></div>
+    <div class="logos">
+      <div class="tile tile--wide tile--paper"><img src="logo/lockup.svg" alt="" style="width:78%"><span class="tile__cap">Lockup on light</span></div>
+      <div class="tile tile--wide tile--night"><img src="logo/lockup-dark.svg" alt="" style="width:78%"><span class="tile__cap">Lockup on night</span></div>
+      <div class="tile tile--paper"><img src="logo/mark.svg" alt="" width="96"><span class="tile__cap">Mark on light</span></div>
+      <div class="tile tile--night"><img src="logo/mark.svg" alt="" width="96"><span class="tile__cap">Mark on night</span></div>
+      <div class="tile tile--glow"><img src="logo/mark-mono.svg" alt="" width="96"><span class="tile__cap">Mono</span></div>
+      <div class="tile"><img src="logo/app-icon.svg" alt="" width="124"><span class="tile__cap">App icon</span></div>
+      <div class="tile"><div class="sizes"><img src="logo/png/favicon-16.png" alt="" width="16"><img src="logo/favicon.svg" alt="" width="32"><img src="logo/favicon.svg" alt="" width="48"></div><span class="tile__cap">Favicon 16, 32, 48</span></div>
+      <div class="tile"><img src="logo/png/apple-touch-icon.png" alt="" width="72" style="border-radius:16px"><span class="tile__cap">Touch icon</span></div>
+      <div class="tile tile--wide"><img class="bw-on-light" src="logo/wordmark.svg" alt="" style="width:72%"><img class="bw-on-dark" src="logo/wordmark-dark.svg" alt="" style="width:72%"><span class="tile__cap">Wordmark, 32px tall and up</span></div>
+      <div class="tile tile--wide" style="gap:12px;align-content:center"><div class="menubar"><span>Tue 9:41</span><img src="logo/png/trayTemplate@2x.png" width="16" alt=""><img src="logo/png/trayAttentionTemplate@2x.png" width="16" alt=""><span>Wi-Fi</span></div><div class="menubar menubar--dark"><span>Tue 9:41</span><img src="logo/png/trayTemplate@2x.png" width="16" alt=""><img src="logo/png/trayAttentionTemplate@2x.png" width="16" alt=""><span>Wi-Fi</span></div><span class="tile__cap">Tray template, idle and needs you</span></div>
+    </div>
+  </section>
+
+  <!-- Buttons -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Buttons</h2><p>Glow is used once per screen at most. Primary violet for everyday actions.</p></div>
+    <div class="stack">
+      <div class="row">
+        <button class="bw-btn bw-btn--glow">Open the window</button>
+        <button class="bw-btn bw-btn--primary">Hand back to agent</button>
+        <button class="bw-btn bw-btn--secondary">New identity</button>
+        <button class="bw-btn bw-btn--ghost">Not now</button>
+        <button class="bw-btn bw-btn--danger">Delete identity</button>
+      </div>
+      <div class="row">
+        <button class="bw-btn bw-btn--primary" style="background:var(--bw-accent-hover)">Hover</button>
+        <button class="bw-btn bw-btn--primary" style="outline:var(--bw-focus-width) solid var(--bw-focus-ring);outline-offset:var(--bw-focus-offset)">Focus visible</button>
+        <button class="bw-btn bw-btn--primary" aria-busy="true">Saving</button>
+        <button class="bw-btn bw-btn--primary" disabled>Disabled</button>
+        <button class="bw-btn bw-btn--secondary bw-btn--sm"><svg><use href="#i-plus"/></svg>Small</button>
+        <button class="bw-btn bw-btn--secondary bw-btn--icon" aria-label="Add identity"><svg><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inputs -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Inputs</h2><p>Labels above, hints below, errors say what to do.</p></div>
+    <div class="grid3">
+      <label class="bw-field"><span class="bw-label">Identity name</span><input class="bw-input" placeholder="For example, Work"><span class="bw-hint">Only you see this name.</span></label>
+      <label class="bw-field"><span class="bw-label">Start page</span><input class="bw-input" value="https://news.ycombinator.com" style="border-color:var(--bw-focus-ring);box-shadow:0 0 0 3px color-mix(in srgb, var(--bw-focus-ring) 28%, transparent)"><span class="bw-hint">Focused</span></label>
+      <label class="bw-field"><span class="bw-label">Port</span><input class="bw-input" value="92a2" aria-invalid="true"><span class="bw-field__error"><svg width="14" height="14"><use href="#i-alert"/></svg>Use a number between 1024 and 65535.</span></label>
+      <label class="bw-field"><span class="bw-label">Agent token</span><input class="bw-input" value="Created on first run" disabled><span class="bw-hint">Disabled</span></label>
+      <label class="bw-field" style="grid-column:span 2"><span class="bw-label">Instructions for this identity</span><textarea class="bw-input" placeholder="Anything your agent should know before it uses this identity"></textarea></label>
+      <div class="bw-field"><span class="bw-label">Bring the window up automatically</span><div class="row"><button class="bw-switch" role="switch" aria-checked="true" aria-label="Bring the window up automatically"></button><span class="bw-small">On</span><button class="bw-switch" role="switch" aria-checked="false" aria-label="Example off"></button><span class="bw-small">Off</span></div></div>
+    </div>
+  </section>
+
+  <!-- Cards, tabs, status -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Identities, tabs and status</h2><p>Each identity lives in its own burrow, so avatars use the arch shape.</p></div>
+    <div class="stack">
+      <div class="row" style="justify-content:space-between">
+        <div class="bw-tabs" role="tablist">
+          <button class="bw-tab" role="tab" aria-selected="true">Identities <span class="bw-count">3</span></button>
+          <button class="bw-tab" role="tab" aria-selected="false">Agents</button>
+          <button class="bw-tab" role="tab" aria-selected="false">Activity <span class="bw-count bw-count--needs">1</span></button>
+          <button class="bw-tab" role="tab" aria-selected="false" disabled>Schedules</button>
+        </div>
+        <div class="row">
+          <span class="bw-pill bw-pill--needs">Needs you</span>
+          <span class="bw-pill bw-pill--working">Working</span>
+          <span class="bw-pill bw-pill--idle">Tucked away</span>
+          <span class="bw-pill bw-pill--done">Done</span>
+          <span class="bw-pill bw-pill--warning">Slow site</span>
+          <span class="bw-pill bw-pill--error">Stopped</span>
+        </div>
+      </div>
+      <div class="grid3">
+        <article class="bw-card bw-card--interactive">
+          <div class="identity"><span class="bw-avatar">W</span><div><div class="identity__name">Work</div><div class="identity__sub">Used by Claude Code</div></div></div>
+          <div class="card-foot"><div class="sites"><span>in</span><span>G</span><span>N</span></div><span class="bw-pill bw-pill--needs">Needs you</span></div>
+        </article>
+        <article class="bw-card bw-card--interactive">
+          <div class="identity"><span class="bw-avatar" style="background:var(--bw-success-soft)">S</span><div><div class="identity__name">Shop</div><div class="identity__sub">Used by Codex</div></div></div>
+          <div class="card-foot"><div class="sites"><span>a</span><span>e</span></div><span class="bw-pill bw-pill--working">Working</span></div>
+        </article>
+        <article class="bw-card bw-card--interactive">
+          <div class="identity"><span class="bw-avatar" style="background:var(--bw-glow-soft)">P</span><div><div class="identity__name">Personal</div><div class="identity__sub">Signed in to 6 sites</div></div></div>
+          <div class="card-foot"><div class="sites"><span>x</span><span>r</span><span>y</span></div><span class="bw-pill bw-pill--idle">Tucked away</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Notifications -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Notifications</h2><p>Toasts inside the app, same words as the system notification.</p></div>
+    <div class="grid2">
+      <div class="bw-toast bw-toast--needs" role="alert">
+        <div class="bw-toast__icon"><svg><use href="#i-eyes"/></svg></div>
+        <div><div class="bw-toast__title">Codex needs you on store.example.com</div><div class="bw-toast__body">Confirm the payment of $42.00. Nothing is paid until you do.</div>
+          <div class="bw-toast__actions"><button class="bw-btn bw-btn--glow bw-btn--sm">Open the window</button><button class="bw-btn bw-btn--ghost bw-btn--sm">Later</button></div></div>
+        <button class="bw-btn bw-btn--ghost bw-btn--icon bw-btn--sm" aria-label="Dismiss"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="stack" style="gap:var(--bw-space-3)">
+        <div class="bw-toast bw-toast--success" role="status">
+          <div class="bw-toast__icon"><svg><use href="#i-check"/></svg></div>
+          <div><div class="bw-toast__title">Handed back to Claude Code</div><div class="bw-toast__body">The window is tucked away again.</div></div>
+          <button class="bw-btn bw-btn--ghost bw-btn--icon bw-btn--sm" aria-label="Dismiss"><svg><use href="#i-x"/></svg></button>
+        </div>
+        <div class="bw-toast bw-toast--error" role="alert">
+          <div class="bw-toast__icon"><svg><use href="#i-alert"/></svg></div>
+          <div><div class="bw-toast__title">Codex lost the connection</div><div class="bw-toast__body">Burrowser is still running. Restart the agent to reconnect.</div></div>
+          <button class="bw-btn bw-btn--ghost bw-btn--icon bw-btn--sm" aria-label="Dismiss"><svg><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Empty state and tray menu -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Empty state and tray menu</h2><p>Empty means asleep, not broken. The tray menu is the whole app for most days.</p></div>
+    <div class="grid2" style="align-items:start">
+      <div class="bw-empty">
+        <svg class="bw-empty__art" viewBox="0 0 64 44" aria-hidden="true"><path fill="var(--bw-accent-soft)" stroke="var(--bw-border-strong)" stroke-width="1" fill-rule="evenodd" d="M2 42C2 23 15 10 32 10s30 13 30 32H2ZM17 42v-5a15 15 0 0 1 30 0v5H17Z"/><path fill="var(--bw-brand-hole)" d="M17 42v-5a15 15 0 0 1 30 0v5H17Z"/><path d="M23.5 33.5q3 2 6 0M34.5 33.5q3 2 6 0" stroke="#8c84a8" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        <div class="bw-empty__title">No agents connected yet</div>
+        <p class="bw-empty__text">Burrowser found Claude Code on this Mac. Connect it and it can use your identities right away.</p>
+        <button class="bw-btn bw-btn--primary">Connect Claude Code</button>
+        <a class="bw-link bw-small" href="#" style="color:var(--bw-accent-text)">Set up another agent</a>
+      </div>
+      <div class="bw-menu" role="menu" aria-label="Burrowser">
+        <div class="bw-menu__head"><strong style="font-family:var(--bw-font-display);font-size:var(--bw-text-md)">Burrowser</strong><span class="bw-pill bw-pill--working">2 agents working</span></div>
+        <button class="bw-menu__item" role="menuitem" data-active><svg width="16" height="16"><use href="#i-eyes"/></svg>Sign in to LinkedIn<span class="bw-small bw-menu__end">Work</span></button>
+        <div class="bw-menu__sep"></div>
+        <button class="bw-menu__item" role="menuitem"><svg width="16" height="16"><use href="#i-globe"/></svg>Show browser<span class="bw-kbd bw-menu__end">&#8984;B</span></button>
+        <button class="bw-menu__item" role="menuitem"><svg width="16" height="16"><use href="#i-pointer"/></svg>Identities<span class="bw-small bw-menu__end">3</span></button>
+        <button class="bw-menu__item" role="menuitem"><svg width="16" height="16"><use href="#i-key"/></svg>Connect an agent</button>
+        <div class="bw-menu__sep"></div>
+        <button class="bw-menu__item" role="menuitem">Pause all agents</button>
+        <button class="bw-menu__item" role="menuitem">Quit Burrowser<span class="bw-kbd bw-menu__end">&#8984;Q</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chat and tool calls -->
+  <section class="sec">
+    <div class="sec__head"><h2 class="bw-h3">Chat and tool calls</h2><p>The desktop client. Agent text has no bubble; each browser action is a row you can open.</p></div>
+    <div class="win">
+      <div class="win__bar"><div class="win__dots"><i></i><i></i><i></i></div><span class="win__title">Claude Code in Work</span><span style="margin-left:auto" class="bw-pill bw-pill--needs">Needs you</span></div>
+      <div class="win__body bw-chat">
+        <div class="bw-msg bw-msg--user">Find the three newest messages from recruiters on LinkedIn and draft short replies. Don't send anything.</div>
+        <div class="bw-msg bw-msg--agent">
+          <span class="bw-avatar bw-avatar--sm" style="background:#2e2669;color:#d9d2ff">C</span>
+          <div class="bw-msg__body">
+            <div class="bw-msg__who">Claude Code<span class="bw-msg__meta">9:41</span></div>
+            <p>I'll open LinkedIn in your Work identity and check the inbox.</p>
+            <div class="bw-tools">
+              <div class="bw-tool bw-tool--done"><button class="bw-tool__head" aria-expanded="false"><span class="bw-tool__icon"><svg><use href="#i-globe"/></svg></span><span class="bw-tool__verb">Open</span><span class="bw-tool__target">linkedin.com/messaging</span><span class="bw-tool__time">1.2s</span><span class="bw-tool__state"><svg><use href="#i-check"/></svg></span></button></div>
+              <div class="bw-tool bw-tool--done"><button class="bw-tool__head" aria-expanded="true"><span class="bw-tool__icon"><svg><use href="#i-pointer"/></svg></span><span class="bw-tool__verb">Click</span><span class="bw-tool__target">Focused inbox filter</span><span class="bw-tool__time">0.3s</span><span class="bw-tool__state"><svg><use href="#i-check"/></svg></span></button>
+                <pre class="bw-tool__details">{ "selector": "button[aria-label='Focused']", "identity": "work" }</pre></div>
+              <div class="bw-tool bw-tool--needs"><button class="bw-tool__head" aria-expanded="false"><span class="bw-tool__icon" style="color:var(--bw-glow-text)"><svg><use href="#i-eyes"/></svg></span><span class="bw-tool__verb">Waiting for you</span><span class="bw-tool__target">LinkedIn asked to sign in again</span><span class="bw-tool__time">0:24</span><span class="bw-tool__state"></span></button></div>
+              <div class="bw-tool bw-tool--running"><button class="bw-tool__head" aria-expanded="false"><span class="bw-tool__icon"><svg><use href="#i-camera"/></svg></span><span class="bw-tool__verb">Screenshot</span><span class="bw-tool__target">Queued after sign-in</span><span class="bw-tool__time"></span><span class="bw-tool__state"></span></button></div>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="gap:var(--bw-space-2)">
+          <input class="bw-input" placeholder="Message Claude Code" style="flex:1">
+          <button class="bw-btn bw-btn--primary">Send</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const isDark = () => document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.getElementById('theme-label').textContent = 'Design system, ' + (isDark() ? 'dark' : 'light');
+
+  const groups = [
+    ['Background', '--bw-bg'], ['Surface', '--bw-surface'], ['Raised', '--bw-surface-raised'], ['Sunken', '--bw-surface-sunken'],
+    ['Text', '--bw-text'], ['Muted', '--bw-text-muted'], ['Subtle', '--bw-text-subtle'], ['Border', '--bw-border'],
+    ['Accent', '--bw-accent'], ['Accent soft', '--bw-accent-soft'], ['Glow', '--bw-glow'], ['Glow soft', '--bw-glow-soft'],
+    ['Success', '--bw-success'], ['Warning', '--bw-warning'], ['Danger', '--bw-danger'], ['Focus ring', '--bw-focus-ring'],
+  ];
+  const cs = getComputedStyle(document.documentElement);
+  const host = document.getElementById('swatches');
+  for (const [name, v] of groups) {
+    const raw = cs.getPropertyValue(v).trim();
+    const el = document.createElement('div');
+    el.className = 'sw';
+    el.innerHTML = `<div class="sw__chip" style="background:var(${v})"></div><div class="sw__meta"><span class="sw__name">${name}</span><span class="sw__var">${v.replace('--bw-', '')}</span><span class="sw__hex">${raw.toUpperCase()}</span></div>`;
+    host.appendChild(el);
+  }
+</script>
+</body>
+</html>

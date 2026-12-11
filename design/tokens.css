@@ -1,0 +1,327 @@
+/*
+ * Burrowser design tokens (daylight, 2026-12-06).
+ * Plain CSS custom properties shared by the website (Astro) and the desktop client (Tauri + React).
+ *
+ * Theme selection:
+ *   - Follows the OS by default (prefers-color-scheme).
+ *   - Force a theme with <html data-theme="light"> or <html data-theme="dark">.
+ *
+ * Fonts are not loaded here. Import them once in the app entry:
+ *   import '@fontsource-variable/inter-tight';
+ *   import '@fontsource-variable/inter';
+ *   import '@fontsource-variable/geist-mono';
+ * or use design/fonts.css (self-hosted copies of the same files).
+ */
+
+/* ------------------------------------------------------------------ */
+/* Theme-independent tokens                                            */
+/* ------------------------------------------------------------------ */
+:root {
+  /* Brand constants (identical in both themes; use semantic tokens in UI code) */
+  --bw-brand-night: #0b0f17;     /* ink: text, the burrow hole, inverse surfaces */
+  --bw-brand-hole: #0b0f17;      /* inside the burrow */
+  --bw-brand-mound: #2e9bf0;     /* the mound, brand sky blue */
+  --bw-brand-glow: #ffb224;      /* the eyes: reserved for "needs you" */
+  --bw-brand-sky-top: #7cc8ff;   /* daylight sky behind the burrow (hero surfaces, app icon) */
+  --bw-brand-sky-bottom: #eaf6ff;
+
+  /* Font families. Chinese, Japanese and Korean override these two stacks in ui/src/styles/app.css (:lang rules): change a font in both places. */
+  --bw-font-display: "Inter Tight Variable", "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --bw-font-text: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bw-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale (major third, 1.25). rem assumes a 16px root. */
+  --bw-text-2xs: 0.6875rem;  /* 11 */
+  --bw-text-xs: 0.75rem;     /* 12 */
+  --bw-text-sm: 0.8125rem;   /* 13, client default UI text */
+  --bw-text-md: 0.9375rem;   /* 15 */
+  --bw-text-base: 1rem;      /* 16, web body */
+  --bw-text-lg: 1.125rem;    /* 18 */
+  --bw-text-xl: 1.375rem;    /* 22 */
+  --bw-text-2xl: 1.75rem;    /* 28 */
+  --bw-text-3xl: 2.25rem;    /* 36 */
+  --bw-text-4xl: 3rem;       /* 48 */
+  --bw-text-5xl: 4rem;       /* 64 */
+  --bw-text-6xl: 5.25rem;    /* 84, hero only */
+  --bw-text-hero: clamp(2.5rem, 1.5rem + 4.4vw, 4.5rem);
+
+  --bw-leading-tight: 1.02;   /* display */
+  --bw-leading-snug: 1.2;     /* headings */
+  --bw-leading-ui: 1.4;       /* controls, rows */
+  --bw-leading-body: 1.6;    /* paragraphs */
+
+  --bw-tracking-display: -0.035em;
+  --bw-tracking-heading: -0.022em;
+  --bw-tracking-body: 0;
+  --bw-tracking-caps: 0.04em; /* rarely used: keyboard keys only */
+
+  --bw-weight-regular: 400;
+  --bw-weight-medium: 500;
+  --bw-weight-semibold: 600;
+  --bw-weight-bold: 700;
+  --bw-weight-display: 600;
+
+  --bw-measure: 66ch;         /* max line length for prose */
+
+  /* Spacing (4px base) */
+  --bw-space-0: 0;
+  --bw-space-px: 1px;
+  --bw-space-0-5: 0.125rem;  /* 2 */
+  --bw-space-1: 0.25rem;     /* 4 */
+  --bw-space-1-5: 0.375rem;  /* 6 */
+  --bw-space-2: 0.5rem;      /* 8 */
+  --bw-space-2-5: 0.625rem;  /* 10 */
+  --bw-space-3: 0.75rem;     /* 12 */
+  --bw-space-4: 1rem;        /* 16 */
+  --bw-space-5: 1.25rem;     /* 20 */
+  --bw-space-6: 1.5rem;      /* 24 */
+  --bw-space-8: 2rem;        /* 32 */
+  --bw-space-10: 2.5rem;     /* 40 */
+  --bw-space-12: 3rem;       /* 48 */
+  --bw-space-16: 4rem;       /* 64 */
+  --bw-space-20: 5rem;       /* 80 */
+  --bw-space-24: 6rem;       /* 96 */
+  --bw-space-32: 8rem;       /* 128 */
+
+  /* Control sizes */
+  --bw-control-sm: 1.75rem;  /* 28 */
+  --bw-control-md: 2.25rem;  /* 36 */
+  --bw-control-lg: 2.875rem; /* 46 */
+
+  /* Radii: radius grows with the size of the thing, never one radius for all */
+  --bw-radius-xs: 4px;    /* kbd, tiny chips */
+  --bw-radius-sm: 7px;    /* small buttons, inputs in dense client UI */
+  --bw-radius-md: 10px;   /* buttons, inputs */
+  --bw-radius-lg: 16px;   /* cards, menus, toasts */
+  --bw-radius-xl: 22px;   /* panels, dialogs */
+  --bw-radius-2xl: 32px;  /* hero surfaces, marketing sections */
+  --bw-radius-pill: 999px;
+  /* The burrow arch: identity avatars and the handoff card. Use with aspect-ratio or a fixed size. */
+  --bw-radius-arch: 999px 999px var(--bw-radius-md) var(--bw-radius-md);
+
+  /* Borders */
+  --bw-border-width: 1px;
+  --bw-focus-width: 2px;
+  --bw-focus-offset: 2px;
+
+  /* Motion */
+  --bw-dur-instant: 80ms;
+  --bw-dur-fast: 140ms;
+  --bw-dur-base: 220ms;
+  --bw-dur-slow: 360ms;
+  --bw-dur-peek: 520ms;      /* window peeks out (handoff) */
+  --bw-dur-tuck: 260ms;      /* window tucks back: always faster than peek */
+
+  --bw-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --bw-ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --bw-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --bw-ease-peek: cubic-bezier(0.34, 1.45, 0.64, 1);  /* slight overshoot, like popping out */
+  --bw-ease-tuck: cubic-bezier(0.55, 0, 0.9, 0.35);   /* accelerates away, no bounce */
+
+  /* Layers */
+  --bw-z-base: 0;
+  --bw-z-sticky: 100;
+  --bw-z-menu: 300;
+  --bw-z-dialog: 400;
+  --bw-z-toast: 500;
+
+  /* Layout */
+  --bw-page-max: 1200px;
+  --bw-page-gutter: clamp(1rem, 0.4rem + 2.6vw, 2.5rem);
+}
+
+/* ------------------------------------------------------------------ */
+/* Light theme (default)                                               */
+/* ------------------------------------------------------------------ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bw-bg: #ffffff;              /* daylight: plain white */
+  --bw-bg-tint: #f5f7fa;         /* alternating marketing bands */
+  --bw-surface: #ffffff;
+  --bw-surface-raised: #ffffff;  /* menus, toasts, dialogs (with shadow) */
+  --bw-surface-sunken: #f1f3f7;  /* wells, code blocks, tool-call details */
+  --bw-surface-hover: #f6f8fa;
+  --bw-surface-pressed: #edf0f4;
+  --bw-surface-inverse: #0b0f17;
+
+  --bw-text: #0b0f17;
+  --bw-text-muted: #535c6b;
+  --bw-text-subtle: #8a93a2;     /* placeholders, timestamps; never for essential text */
+  --bw-text-inverse: #f7f9fc;
+  --bw-text-on-accent: #ffffff;
+  --bw-text-on-glow: #2a1a00;
+
+  --bw-border: #e4e8ee;          /* dividers, card edges */
+  --bw-border-strong: #cbd2dc;   /* hovered card edges, separators that must be seen */
+  --bw-border-control: #8a93a2;  /* input and checkbox boundaries (3:1 against surface) */
+
+  --bw-accent: #0a6cdb;          /* links, selected state, primary button */
+  --bw-accent-hover: #0859b8;
+  --bw-accent-pressed: #064a99;
+  --bw-accent-soft: #e6f1ff;     /* selected rows, accent tints */
+  --bw-accent-text: #0859b8;     /* accent used as text on bg or surface */
+
+  --bw-glow: #ffb224;            /* needs-you, the one main call to action */
+  --bw-glow-hover: #ffa30a;
+  --bw-glow-soft: #fff2d6;
+  --bw-glow-text: #8a5300;       /* glow meaning, as readable text */
+  --bw-glow-ring: rgb(255 178 36 / 0.55);
+
+  --bw-success: #1f7a4d;
+  --bw-success-soft: #dcf1e5;
+  --bw-success-text: #1b6c44;
+  --bw-warning: #c25e0c;
+  --bw-warning-soft: #fde8d5;
+  --bw-warning-text: #9a4605;
+  --bw-danger: #c42b3a;
+  --bw-danger-hover: #ab2231;
+  --bw-danger-soft: #fce1e3;
+  --bw-danger-text: #ad2433;
+
+  --bw-focus-ring: #0a6cdb;
+  --bw-selection: rgb(10 108 219 / 0.18);
+  --bw-scrim: rgb(11 15 23 / 0.36);
+
+  --bw-shadow-1: 0 1px 1px rgb(11 15 23 / 0.04), 0 1px 3px rgb(11 15 23 / 0.06);
+  --bw-shadow-2: 0 1px 2px rgb(11 15 23 / 0.05), 0 8px 20px -6px rgb(11 15 23 / 0.12);
+  --bw-shadow-3: 0 2px 6px rgb(11 15 23 / 0.06), 0 30px 60px -16px rgb(11 15 23 / 0.24);
+  --bw-shadow-glow: 0 0 0 1px rgb(255 178 36 / 0.7), 0 10px 30px -8px rgb(230 140 0 / 0.4);
+  --bw-shadow-inset: inset 0 1px 2px rgb(11 15 23 / 0.07);
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark theme: the burrow at night (desktop client)                                     */
+/* ------------------------------------------------------------------ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bw-bg: #0d1015;
+    --bw-bg-tint: #11151b;
+    --bw-surface: #161a21;
+    --bw-surface-raised: #1e232c;
+    --bw-surface-sunken: #0a0c10;
+    --bw-surface-hover: #1b2028;
+    --bw-surface-pressed: #222833;
+    --bw-surface-inverse: #f5f7fa;
+
+    --bw-text: #eef1f5;
+    --bw-text-muted: #9aa3b2;
+    --bw-text-subtle: #6b7482;
+    --bw-text-inverse: #0b0f17;
+    --bw-text-on-accent: #ffffff;
+    --bw-text-on-glow: #2a1f00;
+
+    --bw-border: #252b35;
+    --bw-border-strong: #343c48;
+    --bw-border-control: #5f6877;
+
+    --bw-accent: #2f7fe6;
+    --bw-accent-hover: #4690ee;
+    --bw-accent-pressed: #256fd0;
+    --bw-accent-soft: #12253d;
+    --bw-accent-text: #7db6ff;
+
+    --bw-glow: #ffb224;
+    --bw-glow-hover: #ffc04d;
+    --bw-glow-soft: #3a2e1a;
+    --bw-glow-text: #ffc45c;
+    --bw-glow-ring: rgb(255 178 36 / 0.5);
+
+    --bw-success: #4fd08e;
+    --bw-success-soft: #233035;
+    --bw-success-text: #6fdca3;
+    --bw-warning: #f59e52;
+    --bw-warning-soft: #3a2b2e;
+    --bw-warning-text: #f7ae6c;
+    --bw-danger: #cc3448;
+    --bw-danger-hover: #d33a4e;
+    --bw-danger-soft: #3c2534;
+    --bw-danger-text: #ff8994;
+
+    --bw-focus-ring: #7db6ff;
+    --bw-selection: rgb(125 182 255 / 0.3);
+    --bw-scrim: rgb(4 6 10 / 0.6);
+
+    --bw-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --bw-shadow-2: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 2px 4px rgb(0 0 0 / 0.3), 0 10px 24px -6px rgb(0 0 0 / 0.5);
+    --bw-shadow-3: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 10px rgb(0 0 0 / 0.35), 0 28px 56px -12px rgb(0 0 0 / 0.65);
+    --bw-shadow-glow: 0 0 0 1px rgb(255 178 36 / 0.55), 0 12px 36px -8px rgb(255 170 30 / 0.35);
+    --bw-shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}
+
+/* Explicit dark override (same values as the media query block above) */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bw-bg: #0d1015;
+  --bw-bg-tint: #11151b;
+  --bw-surface: #161a21;
+  --bw-surface-raised: #1e232c;
+  --bw-surface-sunken: #0a0c10;
+  --bw-surface-hover: #1b2028;
+  --bw-surface-pressed: #222833;
+  --bw-surface-inverse: #f5f7fa;
+
+  --bw-text: #eef1f5;
+  --bw-text-muted: #9aa3b2;
+  --bw-text-subtle: #6b7482;
+  --bw-text-inverse: #0b0f17;
+  --bw-text-on-accent: #ffffff;
+  --bw-text-on-glow: #2a1f00;
+
+  --bw-border: #252b35;
+  --bw-border-strong: #343c48;
+  --bw-border-control: #5f6877;
+
+  --bw-accent: #2f7fe6;
+  --bw-accent-hover: #4690ee;
+  --bw-accent-pressed: #256fd0;
+  --bw-accent-soft: #12253d;
+  --bw-accent-text: #7db6ff;
+
+  --bw-glow: #ffb224;
+  --bw-glow-hover: #ffc04d;
+  --bw-glow-soft: #3a2e1a;
+  --bw-glow-text: #ffc45c;
+  --bw-glow-ring: rgb(255 178 36 / 0.5);
+
+  --bw-success: #4fd08e;
+  --bw-success-soft: #233035;
+  --bw-success-text: #6fdca3;
+  --bw-warning: #f59e52;
+  --bw-warning-soft: #3a2b2e;
+  --bw-warning-text: #f7ae6c;
+  --bw-danger: #cc3448;
+  --bw-danger-hover: #d33a4e;
+  --bw-danger-soft: #3c2534;
+  --bw-danger-text: #ff8994;
+
+  --bw-focus-ring: #7db6ff;
+  --bw-selection: rgb(125 182 255 / 0.3);
+  --bw-scrim: rgb(4 6 10 / 0.6);
+
+  --bw-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --bw-shadow-2: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 2px 4px rgb(0 0 0 / 0.3), 0 10px 24px -6px rgb(0 0 0 / 0.5);
+  --bw-shadow-3: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 10px rgb(0 0 0 / 0.35), 0 28px 56px -12px rgb(0 0 0 / 0.65);
+  --bw-shadow-glow: 0 0 0 1px rgb(255 178 36 / 0.55), 0 12px 36px -8px rgb(255 170 30 / 0.35);
+  --bw-shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion: keep state changes, drop travel and overshoot       */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bw-dur-instant: 0ms;
+    --bw-dur-fast: 0ms;
+    --bw-dur-base: 0ms;
+    --bw-dur-slow: 0ms;
+    --bw-dur-peek: 0ms;
+    --bw-dur-tuck: 0ms;
+    --bw-ease-peek: linear;
+  }
+}

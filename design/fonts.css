@@ -1,0 +1,30 @@
+/*
+ * Self-hosted Burrowser fonts (latin subset), same family names as the @fontsource-variable packages.
+ * Apps should prefer the npm packages:
+ *   @fontsource-variable/inter-tight  (display)
+ *   @fontsource-variable/inter        (text)
+ *   @fontsource-variable/geist-mono   (code)
+ * This file exists for preview.html and for any page without a bundler.
+ * All three are SIL Open Font License 1.1 (see fonts/OFL-*.txt).
+ */
+@font-face {
+  font-family: "Inter Tight Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(./fonts/inter-tight-latin-wght-normal.woff2) format("woff2-variations");
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(./fonts/inter-latin-wght-normal.woff2) format("woff2-variations");
+}
+@font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(./fonts/geist-mono-latin-wght-normal.woff2) format("woff2-variations");
+}

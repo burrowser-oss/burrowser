@@ -1,0 +1,537 @@
+[
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 16.0,
+        "hardwareConcurrency": 10,
+        "language": "zh-CN",
+        "languages": [
+          "zh-CN",
+          "zh"
+        ],
+        "platform": "MacIntel"
+      },
+      "screen": {
+        "availHeight": 944,
+        "availWidth": 1512,
+        "devicePixelRatio": 2.0,
+        "height": 982,
+        "width": 1512
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Asia/Shanghai",
+      "version": 1
+    },
+    "exit": "none",
+    "host": "mac",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 16.0,
+        "hardwareConcurrency": 10,
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "MacIntel"
+      },
+      "screen": {
+        "availHeight": 944,
+        "availWidth": 1512,
+        "devicePixelRatio": 2.0,
+        "height": 982,
+        "width": 1512
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy",
+    "host": "mac",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 16.0,
+        "hardwareConcurrency": 10,
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "MacIntel"
+      },
+      "screen": {
+        "availHeight": 944,
+        "availWidth": 1512,
+        "devicePixelRatio": 2.0,
+        "height": 982,
+        "width": 1512
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1
+    },
+    "exit": "direct",
+    "host": "mac",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 16.0,
+        "hardwareConcurrency": 10,
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "MacIntel"
+      },
+      "screen": {
+        "availHeight": 944,
+        "availWidth": 1512,
+        "devicePixelRatio": 2.0,
+        "height": 982,
+        "width": 1512
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy-one-language",
+    "host": "mac",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 16.0,
+        "hardwareConcurrency": 10,
+        "language": "zh-CN",
+        "languages": [
+          "zh-CN",
+          "zh"
+        ],
+        "platform": "MacIntel"
+      },
+      "screen": {
+        "availHeight": 944,
+        "availWidth": 1512,
+        "devicePixelRatio": 2.0,
+        "height": 982,
+        "width": 1512
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy-no-language",
+    "host": "mac",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 8.0,
+        "hardwareConcurrency": 8,
+        "language": "de-DE",
+        "languages": [
+          "de-DE",
+          "de"
+        ],
+        "platform": "Win32"
+      },
+      "screen": {
+        "availHeight": 816,
+        "availWidth": 1536,
+        "devicePixelRatio": 1.25,
+        "height": 864,
+        "width": 1536
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Berlin",
+      "version": 1
+    },
+    "exit": "none",
+    "host": "windows",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 8.0,
+        "hardwareConcurrency": 8,
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "Win32"
+      },
+      "screen": {
+        "availHeight": 816,
+        "availWidth": 1536,
+        "devicePixelRatio": 1.25,
+        "height": 864,
+        "width": 1536
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy",
+    "host": "windows",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 8.0,
+        "hardwareConcurrency": 8,
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "Win32"
+      },
+      "screen": {
+        "availHeight": 816,
+        "availWidth": 1536,
+        "devicePixelRatio": 1.25,
+        "height": 864,
+        "width": 1536
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1
+    },
+    "exit": "direct",
+    "host": "windows",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 8.0,
+        "hardwareConcurrency": 8,
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "Win32"
+      },
+      "screen": {
+        "availHeight": 816,
+        "availWidth": 1536,
+        "devicePixelRatio": 1.25,
+        "height": 864,
+        "width": 1536
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy-one-language",
+    "host": "windows",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "deviceMemory": 8.0,
+        "hardwareConcurrency": 8,
+        "language": "de-DE",
+        "languages": [
+          "de-DE",
+          "de"
+        ],
+        "platform": "Win32"
+      },
+      "screen": {
+        "availHeight": 816,
+        "availWidth": 1536,
+        "devicePixelRatio": 1.25,
+        "height": 864,
+        "width": 1536
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy-no-language",
+    "host": "windows",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "platform": "Linux x86_64"
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "version": 1
+    },
+    "exit": "none",
+    "host": "linux",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "Linux x86_64"
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy",
+    "host": "linux",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "Linux x86_64"
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1
+    },
+    "exit": "direct",
+    "host": "linux",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "language": "pt-PT",
+        "languages": [
+          "pt-PT",
+          "pt"
+        ],
+        "platform": "Linux x86_64"
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy-one-language",
+    "host": "linux",
+    "label": "Work"
+  },
+  {
+    "config": {
+      "audio": {
+        "seed": "8899aabbccddeeff"
+      },
+      "canvas": {
+        "seed": "0a1b2c3d4e5f6071"
+      },
+      "domrect": {
+        "seed": "1122334455667788"
+      },
+      "label": "Work",
+      "navigator": {
+        "platform": "Linux x86_64"
+      },
+      "seed": "9f3c2a71d04b5e68",
+      "timezone": "Europe/Lisbon",
+      "version": 1,
+      "webrtc": {
+        "mode": "passthrough",
+        "publicIp": "203.0.113.7"
+      }
+    },
+    "exit": "proxy-no-language",
+    "host": "linux",
+    "label": "Work"
+  }
+]

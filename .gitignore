@@ -1,0 +1,23 @@
+# dependencies and build output
+node_modules/
+target/
+ui/dist/
+
+# UI screenshots are generated (pnpm ui:shots)
+screenshots/
+
+# logs and OS files
+*.log
+.DS_Store
+
+# local data used while developing (BURROWSER_DATA_DIR / BURROWSER_PROFILES_DIR pointed here)
+.burrowser/
+.data/
+/data/
+/profiles/
+
+# secrets
+.env
+.env.*
+*.pem
+*.key

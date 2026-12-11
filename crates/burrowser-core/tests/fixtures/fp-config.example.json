@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "seed": "a1b2c3d4e5f60718",
+  "label": "US-Win11-01",
+  "timezone": "America/Los_Angeles",
+  "navigator": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+    "platform": "Win32",
+    "vendor": "Google Inc.",
+    "language": "en-US",
+    "languages": ["en-US", "en"],
+    "hardwareConcurrency": 8,
+    "deviceMemory": 8,
+    "maxTouchPoints": 0
+  },
+  "screen": {
+    "width": 1536, "height": 864,
+    "availWidth": 1536, "availHeight": 816,
+    "colorDepth": 24, "pixelDepth": 24, "devicePixelRatio": 1.25
+  },
+  "webgl": {
+    "unmaskedVendor": "Google Inc. (Intel)",
+    "unmaskedRenderer": "ANGLE (Intel, Intel(R) HD Graphics 510 Direct3D11 vs_5_0 ps_5_0, D3D11-21.20.16.4860)"
+  },
+  "canvas": { "seed": "9f3a1c00deadbeef" },
+  "audio":  { "seed": "77aabb0011ccddee" },
+  "domrect": { "seed": "" },
+  "webrtc": { "mode": "public" },
+  "fonts": {
+    "uiFont": "Segoe UI",
+    "keepCjk": 0,
+    "block": [],
+    "allow": []
+  }
+}

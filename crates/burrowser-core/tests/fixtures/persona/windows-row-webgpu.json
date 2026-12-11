@@ -1,0 +1,22 @@
+{
+  "os": "windows",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36",
+  "navigator": {
+    "hardwareConcurrency": 16,
+    "deviceMemory": 32,
+    "uaData": { "platform": "Windows", "platformVersion": "19.0.0", "architecture": "x86", "bitness": "64", "model": "", "mobile": false }
+  },
+  "screen": { "width": 2560, "height": 1440, "devicePixelRatio": 1.25 },
+  "webgl": {
+    "unmaskedVendor": "Google Inc. (Imagination Technologies)",
+    "unmaskedRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 (0x00002786) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "webgpu": {
+    "vendor": "nvidia",
+    "architecture": "lovelace",
+    "subgroupMinSize": 32,
+    "subgroupMaxSize": 32,
+    "features": ["shader-f16", "subgroups"],
+    "limits": { "maxBindGroups": 4, "maxBufferSize": 2147483648 }
+  }
+}

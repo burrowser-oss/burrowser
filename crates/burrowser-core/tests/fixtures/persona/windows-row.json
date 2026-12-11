@@ -1,0 +1,44 @@
+{
+  "os": "windows",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36",
+  "navigator": {
+    "platform": "Win32",
+    "vendor": "Google Inc.",
+    "hardwareConcurrency": 4,
+    "deviceMemory": 8,
+    "maxTouchPoints": 0,
+    "uaData": {
+      "platform": "Windows",
+      "platformVersion": "10.0.0",
+      "architecture": "x86",
+      "bitness": "64",
+      "model": "",
+      "mobile": false,
+      "formFactors": ["Desktop"]
+    }
+  },
+  "screen": {
+    "width": 1920,
+    "height": 1080,
+    "availWidth": 1920,
+    "availHeight": 1040,
+    "colorDepth": 24,
+    "devicePixelRatio": 1,
+    "isExtended": false,
+    "orientation": { "angle": 0, "type": "landscape-primary" }
+  },
+  "audio": { "sampleRate": 48000, "maxChannelCount": 2 },
+  "connection": { "effectiveType": "4g", "rtt": 100, "downlink": 2.65, "downlinkMax": null, "saveData": false },
+  "fonts": ["Arial", "Calibri", "Cambria", "Consolas", "Courier New", "Georgia", "Ink Free", "Segoe UI", "Tahoma", "Times New Roman", "Verdana", "Microsoft YaHei"],
+  "webgl": {
+    "unmaskedVendor": "Google Inc. (Intel)",
+    "unmaskedRenderer": "ANGLE (Intel, Intel(R) HD Graphics 630 (0x00005912) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+    "version2": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)",
+    "shadingLanguageVersion2": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "params": { "3379": 16384, "34076": 16384, "36347": 4096, "36349": 1024 },
+    "shaderPrecision": { "35633-36338": [127, 127, 23], "35632-36338": [127, 127, 23], "35632-36341": [31, 30], "35633-36341": [31, 30, 0] },
+    "extensions": ["ANGLE_instanced_arrays", "EXT_blend_minmax", "WEBGL_debug_renderer_info", "WEBGL_lose_context"]
+  }
+}

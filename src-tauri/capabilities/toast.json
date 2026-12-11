@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "toast",
+  "description": "Handoff toast window: events and Burrowser commands only.",
+  "windows": ["toast"],
+  "permissions": ["core:default"]
+}

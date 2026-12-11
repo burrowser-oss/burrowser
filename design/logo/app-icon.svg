@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Burrowser</title>
+  <defs>
+    <clipPath id="bi-tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="bi-drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.18"/></filter>
+    
+    <linearGradient id="bi-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D95F2"/><stop offset="0.55" stop-color="#8ECBFC"/><stop offset="1" stop-color="#DDF0FF"/></linearGradient>
+    <radialGradient id="bi-sun" cx="0.22" cy="0.12" r="0.7"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bi-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FA6F5"/><stop offset="0.5" stop-color="#2385E4"/><stop offset="1" stop-color="#1668C9"/></linearGradient>
+    <linearGradient id="bi-island" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#63BBFF"/><stop offset="0.55" stop-color="#2E9BF0"/><stop offset="1" stop-color="#1C7CD8"/></linearGradient>
+    <linearGradient id="bi-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16356E"/><stop offset="1" stop-color="#0B0F17"/></linearGradient>
+    <linearGradient id="bi-pit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020305"/><stop offset="1" stop-color="#0F1626"/></linearGradient>
+    <linearGradient id="bi-crown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E8FCB"/><stop offset="0.5" stop-color="#4A68A6"/><stop offset="1" stop-color="#2F4478"/></linearGradient>
+    <radialGradient id="bi-crownlight" cx="0.38" cy="0.12" r="0.55"><stop offset="0" stop-color="#C9DCFF" stop-opacity="0.6"/><stop offset="1" stop-color="#C9DCFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bi-rim" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="600"><stop offset="0" stop-color="#E6F1FF" stop-opacity="0.9"/><stop offset="1" stop-color="#E6F1FF" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bi-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE9F8"/></linearGradient>
+    <linearGradient id="bi-belly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9DCF4"/></linearGradient>
+    <linearGradient id="bi-wing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5F80BE"/><stop offset="1" stop-color="#34497F"/></linearGradient>
+    <linearGradient id="bi-beak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A4766"/><stop offset="1" stop-color="#141A2A"/></linearGradient>
+    <radialGradient id="bi-iris" cx="0.42" cy="0.36" r="0.7"><stop offset="0" stop-color="#FFE9A6"/><stop offset="0.45" stop-color="#FFC03D"/><stop offset="1" stop-color="#F58A00"/></radialGradient>
+    <radialGradient id="bi-halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0.5" stop-color="#FFB224" stop-opacity="0.42"/><stop offset="0.72" stop-color="#FFB224" stop-opacity="0.1"/><stop offset="1" stop-color="#FFB224" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bi-blush" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FF8FA3" stop-opacity="0.55"/><stop offset="1" stop-color="#FF8FA3" stop-opacity="0"/></radialGradient>
+    <filter id="bi-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+    <clipPath id="bi-holeclip"><path d="M-200 -400H1224V716H840A328 104 0 0 1 184 716H-200Z"/></clipPath>
+    <clipPath id="bi-bodyclip"><path d="M512 300C650 300 756 384 770 520C778 610 772 700 752 780C732 860 640 900 512 900C384 900 292 860 272 780C252 700 246 610 254 520C268 384 374 300 512 300Z"/></clipPath>
+    <clipPath id="bi-faceclip"><path d="M512 446C540 404 584 388 630 396C706 410 752 476 744 556C738 618 700 672 640 690C596 702 548 694 512 668C476 694 428 702 384 690C324 672 286 618 280 556C272 476 318 410 394 396C440 388 484 404 512 446Z"/></clipPath>
+    <clipPath id="bi-eyeclip-l"><circle cx="404" cy="546" r="80"/></clipPath><clipPath id="bi-eyeclip-r"><circle cx="620" cy="546" r="80"/></clipPath>
+  </defs>
+  <g filter="url(#bi-drop)"><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bi-sky)"/></g>
+  <g clip-path="url(#bi-tile)">
+    <g class="bwm-sky">
+      <rect x="100" y="100" width="824" height="824" fill="url(#bi-sun)"/>
+      <path fill="#FFFFFF" fill-opacity="0.6" d="M150 318a26 26 0 0 1 50 -8a36 36 0 0 1 68 10a24 24 0 0 1 6 47H160a25 25 0 0 1 -10 -49Z"/>
+      <path fill="#FFFFFF" fill-opacity="0.45" d="M762 232a18 18 0 0 1 35 -5a25 25 0 0 1 47 7a16 16 0 0 1 4 32H770a17 17 0 0 1 -8 -34Z"/></g>
+    <g class="bwm-ground">
+      <path fill="url(#bi-hill)" d="M40 1010V900C40 706 250 588 512 588S984 706 984 900V1010Z"/>
+      <path fill="#FFFFFF" fill-opacity="0.3" d="M150 760C210 660 350 600 512 600S814 660 874 760C800 680 670 628 512 628S224 680 150 760Z"/>
+      <ellipse cx="512" cy="770" rx="370" ry="120" fill="#0B3F93" fill-opacity="0.35" filter="url(#bi-soft)"/>
+      
+      <ellipse cx="512" cy="724" rx="354" ry="122" fill="#8FD0FF"/>
+      <ellipse cx="512" cy="716" rx="328" ry="104" fill="url(#bi-wall)"/>
+      <ellipse cx="512" cy="732" rx="312" ry="90" fill="url(#bi-pit)"/>
+      <g fill="#1668C9"><ellipse cx="196" cy="822" rx="20" ry="10"/><ellipse cx="842" cy="830" rx="16" ry="9"/><ellipse cx="610" cy="872" rx="13" ry="6"/></g>
+      <g fill="#7CC8FF"><ellipse cx="193" cy="818" rx="13" ry="5"/><ellipse cx="839" cy="826" rx="10" ry="4"/><ellipse cx="608" cy="869" rx="8" ry="3"/></g></g>
+    <g clip-path="url(#bi-holeclip)"><g class="bwm-creature"><g class="bwm-squash">
+        <g class="bwm-ears">
+        <g class="bwm-ear bwm-ear-l"><g>
+          <path fill="url(#bi-crown)" d="M350 372C316 330 268 306 214 304C224 330 240 350 262 364C240 366 222 374 208 388C240 410 280 420 318 414Z"/>
+          <path fill="none" stroke="#DCE9FF" stroke-opacity="0.75" stroke-width="7" stroke-linecap="round" d="M330 352C302 326 268 312 230 310"/>
+        </g></g>
+        <g class="bwm-ear bwm-ear-r"><g transform="translate(1024 0) scale(-1 1)">
+          <path fill="url(#bi-crown)" d="M350 372C316 330 268 306 214 304C224 330 240 350 262 364C240 366 222 374 208 388C240 410 280 420 318 414Z"/>
+          <path fill="none" stroke="#DCE9FF" stroke-opacity="0.75" stroke-width="7" stroke-linecap="round" d="M330 352C302 326 268 312 230 310"/>
+        </g></g></g>
+        <g class="bwm-body">
+          <path fill="url(#bi-crown)" d="M512 300C650 300 756 384 770 520C778 610 772 700 752 780C732 860 640 900 512 900C384 900 292 860 272 780C252 700 246 610 254 520C268 384 374 300 512 300Z"/>
+          <path fill="url(#bi-crownlight)" d="M512 300C650 300 756 384 770 520C778 610 772 700 752 780C732 860 640 900 512 900C384 900 292 860 272 780C252 700 246 610 254 520C268 384 374 300 512 300Z"/>
+          <g clip-path="url(#bi-bodyclip)">
+            <path fill="none" stroke="url(#bi-rim)" stroke-width="16" d="M512 300C650 300 756 384 770 520C778 610 772 700 752 780C732 860 640 900 512 900C384 900 292 860 272 780C252 700 246 610 254 520C268 384 374 300 512 300Z"/>
+            <path class="bwm-belly" fill="url(#bi-belly)" d="M512 668C590 700 664 700 706 660C730 720 720 800 700 860C660 900 364 900 324 860C304 800 294 720 318 660C360 700 434 700 512 668Z"/>
+            <g fill="none" stroke="#5F80BE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M450 752l16 14l16 -14"/><path d="M542 752l16 14l16 -14"/><path d="M496 788l16 14l16 -14"/><path d="M388 768l14 12l14 -12"/><path d="M608 768l14 12l14 -12"/>
+            </g>
+            <ellipse cx="512" cy="940" rx="330" ry="130" fill="#0B1B3D" fill-opacity="0.5" filter="url(#bi-soft)"/>
+          </g>
+          <g class="bwm-spots" fill="#FFFFFF" fill-opacity="0.92"><ellipse cx="512" cy="344" rx="15" ry="10"/><ellipse cx="452" cy="360" rx="12" ry="8"/><ellipse cx="572" cy="360" rx="12" ry="8"/><ellipse cx="398" cy="350" rx="9" ry="6"/><ellipse cx="626" cy="350" rx="9" ry="6"/><ellipse cx="482" cy="392" rx="9" ry="6"/><ellipse cx="542" cy="392" rx="9" ry="6"/><ellipse cx="512" cy="420" rx="7" ry="5"/><ellipse cx="340" cy="420" rx="8" ry="6"/><ellipse cx="684" cy="420" rx="8" ry="6"/></g>
+        </g>
+        <g class="bwm-face">
+          <path fill="#243864" fill-opacity="0.45" d="M512 446C540 404 584 388 630 396C706 410 752 476 744 556C738 618 700 672 640 690C596 702 548 694 512 668C476 694 428 702 384 690C324 672 286 618 280 556C272 476 318 410 394 396C440 388 484 404 512 446Z" transform="translate(0 10)"/>
+          <path fill="url(#bi-face)" d="M512 446C540 404 584 388 630 396C706 410 752 476 744 556C738 618 700 672 640 690C596 702 548 694 512 668C476 694 428 702 384 690C324 672 286 618 280 556C272 476 318 410 394 396C440 388 484 404 512 446Z"/>
+          <g clip-path="url(#bi-faceclip)">
+            <path fill="#B9CFEA" fill-opacity="0.7" d="M280 556C286 480 330 420 394 404C440 394 484 410 512 456C540 410 584 394 630 404C694 420 738 480 744 556C722 470 676 424 622 420C576 418 536 446 512 492C488 446 448 418 402 420C348 424 302 470 280 556Z"/>
+            <ellipse cx="316" cy="640" rx="56" ry="36" fill="url(#bi-blush)"/>
+            <ellipse cx="708" cy="640" rx="56" ry="36" fill="url(#bi-blush)"/>
+          </g>
+          <g class="bwm-brows" fill="#2F4478">
+            <path class="bwm-brow bwm-brow-l" d="M310 452C338 424 388 416 440 438C392 434 350 440 318 468Z"/>
+            <path class="bwm-brow bwm-brow-r" d="M714 452C686 424 636 416 584 438C632 434 674 440 706 468Z"/>
+          </g>
+          <g class="bwm-muzzle">
+            <path class="bwm-nose" fill="url(#bi-beak)" d="M478 604C478 590 494 582 512 582S546 590 546 604C546 640 528 668 512 680C496 668 478 640 478 604Z"/>
+            <path fill="#FFFFFF" fill-opacity="0.45" d="M490 602C492 594 502 590 512 590C502 598 498 614 500 634C492 624 488 612 490 602Z"/>
+          </g>
+          <g class="bwm-eyes">
+            
+      <g class="bwm-eye bwm-eye-l">
+        <circle class="bwm-glow" cx="404" cy="546" r="152" fill="url(#bi-halo)"/>
+        <circle class="bwm-socket" cx="404" cy="546" r="80" fill="#141A2A"/>
+        <g clip-path="url(#bi-eyeclip-l)">
+          <circle class="bwm-iris" cx="404" cy="546" r="74.4" fill="url(#bi-iris)"/>
+          <circle class="bwm-iris-rim" cx="404" cy="546" r="71.4" fill="none" stroke="#B85F00" stroke-opacity="0.35" stroke-width="6"/>
+          <path class="bwm-iris-shade" d="M329.6 546a74.4 74.4 0 0 1 148.8 0a74.4 53.6 0 0 0 -148.8 0Z" fill="#7A3B00" fill-opacity="0.22"/>
+          <g class="bwm-pupil">
+            <ellipse cx="404" cy="549.2" rx="41.6" ry="44.9" fill="#0B0F17"/>
+            <circle cx="383.2" cy="522" r="16" fill="#FFFFFF"/>
+            <circle cx="423.2" cy="570" r="7.2" fill="#FFFFFF" fill-opacity="0.85"/>
+          </g>
+          <g class="bwm-lid">
+            <rect x="322" y="300" width="164" height="166" fill="#DCE9F8"/>
+            <rect x="322" y="460" width="164" height="8" fill="#2F4478"/>
+          </g>
+        </g>
+        <path class="bwm-eye-closed" opacity="0" d="M346.4 550Q404 608.4 461.6 550" fill="none" stroke="#2F4478" stroke-width="13.6" stroke-linecap="round"/>
+      </g>
+            
+      <g class="bwm-eye bwm-eye-r">
+        <circle class="bwm-glow" cx="620" cy="546" r="152" fill="url(#bi-halo)"/>
+        <circle class="bwm-socket" cx="620" cy="546" r="80" fill="#141A2A"/>
+        <g clip-path="url(#bi-eyeclip-r)">
+          <circle class="bwm-iris" cx="620" cy="546" r="74.4" fill="url(#bi-iris)"/>
+          <circle class="bwm-iris-rim" cx="620" cy="546" r="71.4" fill="none" stroke="#B85F00" stroke-opacity="0.35" stroke-width="6"/>
+          <path class="bwm-iris-shade" d="M545.6 546a74.4 74.4 0 0 1 148.8 0a74.4 53.6 0 0 0 -148.8 0Z" fill="#7A3B00" fill-opacity="0.22"/>
+          <g class="bwm-pupil">
+            <ellipse cx="620" cy="549.2" rx="41.6" ry="44.9" fill="#0B0F17"/>
+            <circle cx="599.2" cy="522" r="16" fill="#FFFFFF"/>
+            <circle cx="639.2" cy="570" r="7.2" fill="#FFFFFF" fill-opacity="0.85"/>
+          </g>
+          <g class="bwm-lid">
+            <rect x="538" y="300" width="164" height="166" fill="#DCE9F8"/>
+            <rect x="538" y="460" width="164" height="8" fill="#2F4478"/>
+          </g>
+        </g>
+        <path class="bwm-eye-closed" opacity="0" d="M562.4 550Q620 608.4 677.6 550" fill="none" stroke="#2F4478" stroke-width="13.6" stroke-linecap="round"/>
+      </g>
+          </g>
+        </g></g></g></g>
+    <g class="bwm-lip"><path fill="none" stroke="#A9DAFF" stroke-opacity="0.95" stroke-width="6" d="M184 716A328 104 0 0 0 840 716"/></g>
+    <g class="bwm-paws">
+      <g class="bwm-paw bwm-paw-l"><g transform="translate(306 774)">
+        <ellipse cx="-6" cy="34" rx="84" ry="20" fill="#0B3F93" fill-opacity="0.4" filter="url(#bi-soft)"/>
+        <path fill="url(#bi-wing)" d="M-58 -70C-90 -30 -96 8 -84 36C-70 44 -56 38 -50 24C-44 42 -24 48 -10 34C-2 50 22 50 32 32C44 42 62 36 66 18C70 -10 60 -44 40 -70Z"/>
+        <path fill="none" stroke="#DCE9FF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" d="M-62 -54C-78 -30 -84 -6 -80 14"/>
+        <g fill="none" stroke="#243864" stroke-opacity="0.6" stroke-width="5" stroke-linecap="round"><path d="M-50 22C-50 6 -46 -12 -38 -28"/><path d="M-10 32C-10 14 -6 -6 0 -22"/><path d="M32 30C34 12 34 -6 32 -22"/></g>
+      </g></g>
+      <g class="bwm-paw bwm-paw-r"><g transform="translate(718 774) scale(-1 1)">
+        <ellipse cx="-6" cy="34" rx="84" ry="20" fill="#0B3F93" fill-opacity="0.4" filter="url(#bi-soft)"/>
+        <path fill="url(#bi-wing)" d="M-58 -70C-90 -30 -96 8 -84 36C-70 44 -56 38 -50 24C-44 42 -24 48 -10 34C-2 50 22 50 32 32C44 42 62 36 66 18C70 -10 60 -44 40 -70Z"/>
+        <path fill="none" stroke="#DCE9FF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" d="M-62 -54C-78 -30 -84 -6 -80 14"/>
+        <g fill="none" stroke="#243864" stroke-opacity="0.6" stroke-width="5" stroke-linecap="round"><path d="M-50 22C-50 6 -46 -12 -38 -28"/><path d="M-10 32C-10 14 -6 -6 0 -22"/><path d="M32 30C34 12 34 -6 32 -22"/></g>
+      </g></g></g>
+  </g>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#000" stroke-opacity="0.06"/>
+</svg>

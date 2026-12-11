@@ -1,0 +1,152 @@
+/*
+ * Burrowser mascot: states and motion. Shared by the desktop client and the website.
+ * Needs design/tokens.css (durations and easings; reduced motion zeroes the durations there).
+ *
+ *   <svg class="bw-mascot" data-state="tucked | idle | peek | needs | working | sleeping">
+ *
+ * The art and the --m-* geometry variables on the root come from design/mascot/build.mjs.
+ * Lengths are canvas units (the art is drawn on a 1024 canvas), so the motion scales with the SVG.
+ * Only transform and opacity are animated.
+ *
+ * Modifiers on the root:
+ *   .is-still     no loops (small or repeated instances); state poses still apply
+ *   .is-bare      no mound: the animal peeks over whatever edge it is placed on
+ *   .is-hover, .is-poke, .is-tracking   set by pointer scripts (optional)
+ * --bwm-z-color on any ancestor recolors the sleeping zzz.
+ */
+/* Zero specificity, so any class on the element can size it. */
+:where(.bw-mascot) { display: block; width: 100%; height: auto; }
+.bw-mascot {
+  --m-y: 0px;
+  --m-lid-k: 0;
+  --m-px: 0px;
+  --m-py: 0px;
+  overflow: visible;
+}
+.bw-mascot.is-bare .bwm-ground, .bw-mascot.is-bare .bwm-lip, .bw-mascot.is-bare .bwm-fx-back { display: none; }
+.bwm-creature { transform: translateY(var(--m-y)); transition: transform var(--bw-dur-peek) var(--bw-ease-peek); }
+.bwm-squash { transform-origin: var(--m-origin); }
+.bwm-ear { transition: transform 360ms var(--bw-ease-peek); }
+.bwm-ear-l { transform-origin: var(--m-ear-l); }
+.bwm-ear-r { transform-origin: var(--m-ear-r); }
+.bwm-brows { transition: transform 220ms var(--bw-ease-out); }
+.bwm-lid { transform: translateY(calc(var(--m-lid) * var(--m-lid-k))); transition: transform 140ms var(--bw-ease-out); }
+.bwm-pupil { transform: translate(var(--m-px), var(--m-py)); transition: transform 180ms var(--bw-ease-out); }
+.bwm-glow { opacity: 0; transform-box: fill-box; transform-origin: center; transition: opacity 300ms var(--bw-ease-out); }
+.bwm-iris { transition: opacity 300ms var(--bw-ease-out); }
+.bwm-eye-closed { opacity: 0; transition: opacity 120ms; }
+.bwm-paw { transform-box: fill-box; transform-origin: 50% 30%; transition: transform 320ms var(--bw-ease-peek) 160ms, opacity 120ms linear 160ms; }
+.bwm-rings, .bwm-crumbs, .bwm-zzz, .bwm-bang { opacity: 0; }
+.bwm-ring { transform-origin: 512px 722px; }
+.bwm-bang { transform-origin: var(--m-bang-o); }
+.bwm-crumb, .bwm-z { transform-box: fill-box; transform-origin: center; }
+
+/* tucked: fully inside the burrow. Leaves faster than it arrives, no bounce. */
+.bw-mascot[data-state="tucked"] { --m-y: var(--m-hidden); }
+.bw-mascot[data-state="tucked"] .bwm-creature { transition: transform var(--bw-dur-tuck) var(--bw-ease-tuck); }
+.bw-mascot[data-state="tucked"] .bwm-paw { opacity: 0; transform: translateY(-34px) scale(0.6); transition: transform 150ms var(--bw-ease-tuck), opacity 100ms linear 50ms; }
+
+/* idle: sitting low in the burrow, breathing, blinking, glancing around. Eyes are calm (no halo). */
+.bw-mascot[data-state="idle"] { --m-y: var(--m-low); }
+.bw-mascot[data-state="idle"] .bwm-iris, .bw-mascot[data-state="working"] .bwm-iris { opacity: 0.82; }
+.bw-mascot[data-state="idle"] .bwm-squash { animation: bwm-breathe 3.6s ease-in-out infinite; }
+.bw-mascot[data-state="idle"] .bwm-lid, .bw-mascot[data-state="peek"] .bwm-lid, .bw-mascot[data-state="needs"] .bwm-lid { animation: bwm-blink 4.6s linear infinite; }
+.bw-mascot[data-state="idle"]:not(.is-tracking) .bwm-pupil { animation: bwm-glance 7.5s ease-in-out infinite; }
+.bw-mascot[data-state="idle"] .bwm-paw-l, .bw-mascot[data-state="sleeping"] .bwm-paw-l { transform: translateX(calc(var(--m-spread) * -1)); }
+.bw-mascot[data-state="idle"] .bwm-paw-r, .bw-mascot[data-state="sleeping"] .bwm-paw-r { transform: translateX(var(--m-spread)); }
+.bw-mascot[data-state="idle"] .bwm-ear-l { animation: bwm-twitch-l 6.2s ease-in-out infinite; }
+.bw-mascot[data-state="idle"] .bwm-ear-r { animation: bwm-twitch-r 6.2s ease-in-out 0.9s infinite; }
+
+/* peek: all the way out, attentive. 520ms with a slight overshoot; ears and paws follow through. */
+.bw-mascot[data-state="peek"] { --m-y: 0px; }
+.bw-mascot[data-state="peek"] .bwm-squash { animation: bwm-breathe 3.6s ease-in-out 0.6s infinite; }
+.bw-mascot[data-state="peek"] .bwm-ear-l { animation: bwm-settle-l 900ms var(--bw-ease-out) 1; }
+.bw-mascot[data-state="peek"] .bwm-ear-r { animation: bwm-settle-r 900ms var(--bw-ease-out) 1; }
+.bw-mascot[data-state="peek"] .bwm-glow { opacity: 0.55; }
+
+/* needs you: stretched up, eyes lit and pulsing, amber rings leave the burrow every 2.4s, one paw taps. */
+.bw-mascot[data-state="needs"] { --m-y: -16px; }
+.bw-mascot[data-state="needs"] .bwm-glow { opacity: 1; animation: bwm-glow 2.4s ease-in-out infinite; }
+.bw-mascot[data-state="needs"] .bwm-rings { opacity: 1; }
+.bw-mascot[data-state="needs"] .bwm-ring1 { animation: bwm-ring 2.4s var(--bw-ease-out) infinite; }
+.bw-mascot[data-state="needs"] .bwm-ring2 { animation: bwm-ring 2.4s var(--bw-ease-out) 0.45s infinite; }
+.bw-mascot[data-state="needs"] .bwm-bang { opacity: 1; animation: bwm-bang 2.4s var(--bw-ease-out) infinite; }
+.bw-mascot[data-state="needs"] .bwm-ear-l { transform: rotate(var(--m-perk)); }
+.bw-mascot[data-state="needs"] .bwm-ear-r { transform: rotate(calc(var(--m-perk) * -1)); }
+.bw-mascot[data-state="needs"] .bwm-brows { transform: translateY(-10px); }
+.bw-mascot[data-state="needs"] .bwm-squash { animation: bwm-call 2.4s ease-in-out infinite; }
+.bw-mascot[data-state="needs"] .bwm-paw-r { animation: bwm-tap 2.4s ease-in-out infinite; }
+
+/* working: half out, head down, eyes scanning, dirt flying. */
+.bw-mascot[data-state="working"] { --m-y: var(--m-work); --m-lid-k: 0.3; --m-py: 12px; }
+.bw-mascot[data-state="working"] .bwm-squash { animation: bwm-dig 0.56s ease-in-out infinite alternate; }
+.bw-mascot[data-state="working"]:not(.is-tracking) .bwm-pupil { animation: bwm-scan 1.5s ease-in-out infinite alternate; }
+.bw-mascot[data-state="working"] .bwm-crumbs { opacity: 1; }
+.bw-mascot[data-state="working"] .bwm-crumb { animation: bwm-crumb-l 1.1s cubic-bezier(0.3, 0.6, 0.6, 1) infinite; }
+.bw-mascot[data-state="working"] .bwm-crumb1, .bw-mascot[data-state="working"] .bwm-crumb3 { animation-name: bwm-crumb-l2; animation-delay: 0.28s; }
+.bw-mascot[data-state="working"] .bwm-crumb2 { animation-name: bwm-crumb-r; animation-delay: 0.55s; }
+.bw-mascot[data-state="working"] .bwm-crumb0 { animation-delay: 0.1s; }
+.bw-mascot[data-state="working"] .bwm-crumb:nth-child(n+3):nth-child(-n+4), .bw-mascot[data-state="working"] .bwm-crumb:nth-child(6) { animation-name: bwm-crumb-r; }
+.bw-mascot[data-state="working"] .bwm-crumb:nth-child(4) { animation-name: bwm-crumb-r2; animation-delay: 0.82s; }
+.bw-mascot[data-state="working"] .bwm-paw-l { animation: bwm-scratch 0.56s ease-in-out infinite alternate; }
+.bw-mascot[data-state="working"] .bwm-paw-r { animation: bwm-scratch 0.56s ease-in-out 0.28s infinite alternate; }
+
+/* sleep: empty state. Eyes closed (two arcs), slow deep breath, ears drooped, zzz. */
+.bw-mascot[data-state="sleeping"] { --m-y: var(--m-low); --m-lid-k: 1; }
+.bw-mascot[data-state="sleeping"] .bwm-eye-closed { opacity: 1; }
+.bw-mascot[data-state="sleeping"] .bwm-squash { animation: bwm-snooze 4.4s ease-in-out infinite; }
+.bw-mascot[data-state="sleeping"] .bwm-ear-l { transform: rotate(var(--m-droop)); }
+.bw-mascot[data-state="sleeping"] .bwm-ear-r { transform: rotate(calc(var(--m-droop) * -1)); }
+.bw-mascot[data-state="sleeping"] .bwm-brows { transform: translateY(8px); }
+.bw-mascot[data-state="sleeping"] .bwm-zzz { opacity: 1; }
+.bw-mascot[data-state="sleeping"] .bwm-z { animation: bwm-z 4.4s linear infinite; opacity: 0; }
+.bw-mascot[data-state="sleeping"] .bwm-z2 { animation-delay: 1.1s; }
+.bw-mascot[data-state="sleeping"] .bwm-z3 { animation-delay: 2.2s; }
+
+/* reactions */
+.bw-mascot.is-hover:not([data-state="tucked"]):not([data-state="sleeping"]) .bwm-ear-l { animation: bwm-wiggle-l 520ms ease-in-out 1; }
+.bw-mascot.is-hover:not([data-state="tucked"]):not([data-state="sleeping"]) .bwm-ear-r { animation: bwm-wiggle-r 520ms ease-in-out 1; }
+.bw-mascot.is-hover:not([data-state="tucked"]) .bwm-brows { transform: translateY(-8px); }
+.bw-mascot.is-poke { --m-lid-k: 1; }
+.bw-mascot.is-poke .bwm-lid { animation: none; }
+.bw-mascot.is-poke .bwm-eye-closed { opacity: 1; transform-box: fill-box; transform-origin: center; transform: scaleY(-1); }
+.bw-mascot.is-poke .bwm-squash { animation: bwm-poke 560ms var(--bw-ease-out) 1 !important; }
+
+@keyframes bwm-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.008, 1.022); } }
+@keyframes bwm-snooze { 0%, 100% { transform: scale(1, 1); } 45%, 55% { transform: scale(1.014, 1.04); } }
+@keyframes bwm-blink { 0%, 90%, 100% { transform: translateY(calc(var(--m-lid) * var(--m-lid-k))); } 93%, 95.5% { transform: translateY(var(--m-lid)); } }
+@keyframes bwm-glance { 0%, 18%, 100% { transform: translate(0, 0); } 24%, 44% { transform: translate(-13px, 2px); } 52%, 72% { transform: translate(13px, -3px); } 80% { transform: translate(0, 0); } }
+@keyframes bwm-scan { 0% { transform: translate(-12px, 12px); } 100% { transform: translate(12px, 12px); } }
+@keyframes bwm-twitch-l { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-7deg); } 94% { transform: rotate(3deg); } }
+@keyframes bwm-twitch-r { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(7deg); } 94% { transform: rotate(-3deg); } }
+@keyframes bwm-settle-l { 0% { transform: rotate(-18deg); } 35% { transform: rotate(9deg); } 60% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+@keyframes bwm-settle-r { 0% { transform: rotate(18deg); } 35% { transform: rotate(-9deg); } 60% { transform: rotate(4deg); } 100% { transform: rotate(0); } }
+@keyframes bwm-wiggle-l { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-10deg); } 65% { transform: rotate(6deg); } }
+@keyframes bwm-wiggle-r { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(10deg); } 65% { transform: rotate(-6deg); } }
+@keyframes bwm-glow { 0%, 100% { opacity: 0.6; transform: scale(1); } 50% { opacity: 0.95; transform: scale(1.1); } }
+@keyframes bwm-ring { 0% { transform: scale(0.96); opacity: 0; } 12% { opacity: 0.85; } 70%, 100% { transform: scale(1.38); opacity: 0; } }
+@keyframes bwm-bang { 0% { transform: scale(0.6); opacity: 0; } 10% { transform: scale(1.12); opacity: 1; } 18%, 60% { transform: scale(1); opacity: 1; } 80%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes bwm-call { 0%, 100% { transform: rotate(0) scale(1, 1); } 10% { transform: rotate(-1.6deg) scale(0.99, 1.025); } 22% { transform: rotate(1.2deg) scale(1, 1); } 34% { transform: rotate(0) scale(1, 1); } }
+@keyframes bwm-tap { 0%, 8%, 20%, 32%, 100% { transform: translateY(0) rotate(0); } 14%, 26% { transform: translateY(-30px) rotate(-8deg); } }
+@keyframes bwm-dig { 0% { transform: translateY(0) rotate(-1.4deg); } 100% { transform: translateY(9px) rotate(1.4deg); } }
+@keyframes bwm-scratch { 0% { transform: translate(0, 0); } 100% { transform: translate(0, -14px) rotate(6deg); } }
+@keyframes bwm-crumb-l { 0% { transform: translate(40px, 30px) scale(0.4); opacity: 0; } 15% { opacity: 1; } 55% { transform: translate(-40px, -120px) scale(1); opacity: 1; } 100% { transform: translate(-90px, 60px) scale(0.8); opacity: 0; } }
+@keyframes bwm-crumb-l2 { 0% { transform: translate(30px, 30px) scale(0.4); opacity: 0; } 15% { opacity: 1; } 50% { transform: translate(-10px, -170px) scale(1); opacity: 1; } 100% { transform: translate(-50px, 50px) scale(0.8); opacity: 0; } }
+@keyframes bwm-crumb-r { 0% { transform: translate(-40px, 30px) scale(0.4); opacity: 0; } 15% { opacity: 1; } 55% { transform: translate(40px, -130px) scale(1); opacity: 1; } 100% { transform: translate(90px, 60px) scale(0.8); opacity: 0; } }
+@keyframes bwm-crumb-r2 { 0% { transform: translate(-30px, 30px) scale(0.4); opacity: 0; } 15% { opacity: 1; } 50% { transform: translate(10px, -180px) scale(1); opacity: 1; } 100% { transform: translate(50px, 50px) scale(0.8); opacity: 0; } }
+@keyframes bwm-z { 0% { transform: translate(-10px, 30px) scale(0.6); opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(34px, -70px) scale(1.1); opacity: 0; } }
+@keyframes bwm-poke { 0% { transform: scale(1, 1); } 22% { transform: scale(1.07, 0.9); } 55% { transform: scale(0.97, 1.05); } 100% { transform: scale(1, 1); } }
+
+/* Still instances and reduced motion: states still change, nothing moves on its own. */
+.bw-mascot.is-still, .bw-mascot.is-still * { animation: none !important; }
+.bw-mascot.is-still[data-state="needs"] .bwm-ring1 { transform: scale(1.14); opacity: 0.6; }
+.bw-mascot.is-still[data-state="needs"] .bwm-ring2 { opacity: 0; }
+.bw-mascot.is-still[data-state="sleeping"] .bwm-z { opacity: 1; }
+.bw-mascot.is-still[data-state="working"] .bwm-crumb { transform: translateY(-60px); }
+@media (prefers-reduced-motion: reduce) {
+  .bw-mascot, .bw-mascot * { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  .bw-mascot[data-state="needs"] .bwm-ring1 { transform: scale(1.14); opacity: 0.6; }
+  .bw-mascot[data-state="needs"] .bwm-ring2 { opacity: 0; }
+  .bw-mascot[data-state="sleeping"] .bwm-z { opacity: 1; }
+  .bw-mascot[data-state="working"] .bwm-crumb { transform: translateY(-60px); }
+}

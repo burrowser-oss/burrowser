@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Burrowser</title>
+  <defs>
+    <mask id="bw-mono-cut"><rect x="0" y="0" width="64" height="64" fill="#fff"/><g fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"><path d="M20 22L5 13L9 27Z"/><path d="M44 22L59 13L55 27Z"/><path d="M14 56V32C14 21 21 14.5 32 14.5S50 21 50 32V56Z"/></g></mask>
+    <mask id="bw-mono-eyes"><rect x="0" y="0" width="64" height="64" fill="#fff"/><g fill="#000"><circle cx="24" cy="31" r="6"/><circle cx="40" cy="31" r="6"/><path d="M30 39.5H34L32 44.5Z"/></g></mask>
+  </defs>
+  <path mask="url(#bw-mono-cut)" fill="currentColor" d="M1 54C1 44 12 39 32 39S63 44 63 54Z"/>
+  <g mask="url(#bw-mono-eyes)" fill="currentColor"><path d="M20 22L5 13L9 27Z"/><path d="M44 22L59 13L55 27Z"/><path d="M14 56V32C14 21 21 14.5 32 14.5S50 21 50 32V56Z"/></g>
+</svg>

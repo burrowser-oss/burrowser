@@ -1,0 +1,49 @@
+{
+  "name": "burrowser",
+  "productName": "Burrowser",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Desktop browser layer for agents, with a real browser identity.",
+  "license": "Apache-2.0",
+  "homepage": "https://burrowser.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/burrowser-oss/burrowser.git"
+  },
+  "bugs": {
+    "url": "https://github.com/burrowser-oss/burrowser/issues"
+  },
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:local": "tauri build --config \"{\\\"bundle\\\":{\\\"createUpdaterArtifacts\\\":false}}\"",
+    "tauri": "tauri",
+    "ui:dev": "vite --config ui/vite.config.ts",
+    "ui:build": "vite build --config ui/vite.config.ts",
+    "ui:shots": "node ui/scripts/screenshots.mjs",
+    "test": "vitest run --dir ui && node --test \"scripts/*.test.mjs\"",
+    "typecheck": "tsc --noEmit -p ui"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "lucide-react": "^1.87.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "playwright-core": "1.60.0",
+    "typescript": "^5.7.0",
+    "vite": "^5.4.21",
+    "vitest": "^2.0.0"
+  }
+}

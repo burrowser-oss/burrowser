@@ -1,0 +1,11 @@
+{"type":"thread.started","thread_id":"01a24104-72b0-7491-82d2-baa35607d83b"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Codex is ignoring 1 unrecognized configuration setting. Check for typos or deprecated settings.\n  session-flags: `include_apply_patch_tool` is ignored."}}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_2","type":"mcp_tool_call","server":"burrowser","tool":"echo","arguments":{"text":"hello"},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"mcp_tool_call","server":"burrowser","tool":"echo","arguments":{"text":"hello"},"result":{"content":[{"type":"text","text":"ECHO:hello"}],"structured_content":null},"error":null,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_3","type":"mcp_tool_call","server":"burrowser","tool":"fail","arguments":{},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_3","type":"mcp_tool_call","server":"burrowser","tool":"fail","arguments":{},"result":{"content":[{"type":"text","text":"this tool always fails"}],"structured_content":null},"error":null,"status":"failed"}}
+{"type":"item.started","item":{"id":"item_4","type":"mcp_tool_call","server":"burrowser","tool":"slow","arguments":{"seconds":70},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_4","type":"mcp_tool_call","server":"burrowser","tool":"slow","arguments":{"seconds":70},"result":{"content":[{"type":"text","text":"done"}],"structured_content":null},"error":null,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_5","type":"agent_message","text":"Echo returned `ECHO:hello`; the fail tool returned `this tool always fails`; the slow tool returned `done`. ..."}}
+{"type":"turn.completed","usage":{"input_tokens":78906,"cached_input_tokens":68608,"cache_write_input_tokens":0,"output_tokens":430,"reasoning_output_tokens":75}}
