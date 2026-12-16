@@ -106,6 +106,9 @@ Files the browser downloads are saved in the downloads/ folder of the project.",
 /// (`.mcp.json`, `.claude/`) is loaded on the next run and could start unsandboxed servers or widen
 /// the rules, so the agent changing it goes to the person (`ask`) and shell commands cannot write it;
 /// Burrowser's data dir is not writable from the shell either (a project may contain it).
+///
+/// Windows has no such sandbox, and Claude Code refuses to start when one is required there. Every
+/// shell command goes to the person instead; the `Read`, `Edit` and `Write` rules are the same.
 pub fn project_settings(project: &Path, deny_read: &[PathBuf], data_dir: &Path) -> String {
     // A denied folder that holds the project (a project in ~/Documents) would lock the agent out
     // of its own files, so it is dropped; everything else in the list still applies.
@@ -132,18 +135,23 @@ pub fn project_settings(project: &Path, deny_read: &[PathBuf], data_dir: &Path) 
     if usable(data_dir) {
         deny_write.push(data_dir.to_string_lossy().into_owned());
     }
-    json!({
-        "sandbox": {
+    if cfg!(windows) {
+        ask.extend(["Bash", "PowerShell"].map(String::from));
+    }
+    let mut settings = json!({
+        "permissions": { "deny": rules, "ask": ask },
+        "autoMemoryEnabled": false
+    });
+    if !cfg!(windows) {
+        settings["sandbox"] = json!({
             "enabled": true,
             "failIfUnavailable": true,
             "autoAllowBashIfSandboxed": true,
             "network": { "allowedDomains": ["*"] },
             "filesystem": { "denyRead": dirs, "denyWrite": deny_write }
-        },
-        "permissions": { "deny": rules, "ask": ask },
-        "autoMemoryEnabled": false
-    })
-    .to_string()
+        });
+    }
+    settings.to_string()
 }
 
 /// Only absolute, non-root paths may become deny entries: a relative path would mean something
@@ -499,8 +507,11 @@ mod tests {
         let deny = vec![PathBuf::from(r"C:\Users\me\.ssh"), PathBuf::from(r"C:\"), PathBuf::from(r"C:\Users\me\Documents")];
         let s: Value = serde_json::from_str(&project_settings(Path::new(r"C:\Users\me\Documents\site"), &deny, Path::new(r"C:\Data"))).unwrap();
         assert_eq!(s["permissions"]["deny"], json!(["Read(//c/Users/me/.ssh/**)", "Read(//c/Users/me/.ssh)", "Edit(//c/Data/**)", "Write(//c/Data/**)"]));
-        assert_eq!(s["permissions"]["ask"][0], "Edit(//c/Users/me/Documents/site/.mcp.json)");
-        assert_eq!(s["sandbox"]["filesystem"]["denyRead"], json!([r"C:\Users\me\.ssh"]));
+        let ask = s["permissions"]["ask"].as_array().unwrap();
+        assert_eq!(ask[0], "Edit(//c/Users/me/Documents/site/.mcp.json)");
+        // no sandbox to hold shell commands, and requiring one stops Claude Code from starting
+        assert!(s.get("sandbox").is_none());
+        assert!(ask.contains(&json!("Bash")) && ask.contains(&json!("PowerShell")));
     }
 
     #[test]

@@ -243,6 +243,10 @@ describe('permission cards', () => {
     expect(permissionTitle('Claude', 'Taxes', 'Bash', { command: 'npm install', dangerouslyDisableSandbox: true })).toBe(
       'Claude wants to run a command without the sandbox',
     )
+    // Windows has no sandbox: every command is asked for, also inside the project
+    for (const tool of ['Bash', 'PowerShell'])
+      expect(permissionTitle('Claude', 'Taxes', tool, { command: 'dir' }, 'C:\\Users\\me\\Taxes')).toBe('Claude wants to run a command without the sandbox')
+    expect(permissionTitle('Claude', 'Taxes', 'Read', { file_path: 'C:\\x' }, 'C:\\Users\\me\\Taxes')).toBe('Claude wants to read a file outside the Taxes project')
   })
 
   it("names changes to the project's agent settings, never as outside the project", () => {

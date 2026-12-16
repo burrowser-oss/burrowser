@@ -118,11 +118,12 @@ export interface PermissionLabel {
   detail: string
 }
 
+const RUN = new Set(['Bash', 'PowerShell'])
 const CHANGE = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
 /** How a permission request is worded, by Claude Code's tool name. */
 export function permissionKind(tool: string): PermissionKind {
-  if (tool === 'Bash') return 'run'
+  if (RUN.has(tool)) return 'run'
   if (CHANGE.has(tool)) return 'change'
   return tool === 'Read' ? 'read' : 'use'
 }
@@ -130,7 +131,7 @@ export function permissionKind(tool: string): PermissionKind {
 /** What a permission card asks for (Claude Code's tool names). */
 export function describePermission(tool: string, input: Record<string, unknown>, t: T = tEn): PermissionLabel {
   const json = JSON.stringify(input)
-  if (tool === 'Bash') return { verb: t('permission.verb.run'), detail: str(input.command) || json }
+  if (RUN.has(tool)) return { verb: t('permission.verb.run'), detail: str(input.command) || json }
   if (CHANGE.has(tool)) return { verb: t('permission.verb.change'), detail: str(input.file_path) || str(input.notebook_path) || json }
   if (tool === 'Read') return { verb: t('permission.verb.read'), detail: str(input.file_path) || json }
   return { verb: t('permission.verb.use', { tool }), detail: json }
@@ -158,7 +159,8 @@ function placeInProject(file: string, root: string): 'settings' | 'inside' | 'ou
 /**
  * The permission card's title. A command asked to run without the sandbox may stay inside the
  * project, so it is not called "outside" it; nor is a file change inside the project (Claude asks
- * for its agent settings, .mcp.json and .claude/, which run with the next run).
+ * for its agent settings, .mcp.json and .claude/, which run with the next run). On Windows there is
+ * no sandbox, so every command is asked for and may well stay inside the project.
  */
 export function permissionTitle(
   agent: string,
@@ -172,7 +174,8 @@ export function permissionTitle(
   // whole sentences per case, so each language can order the words itself
   const where = project ? 'named' : 'unnamed'
   const vars = { agent, project: project ?? '', tool }
-  if (input.dangerouslyDisableSandbox === true) return t(`permission.title.noSandbox.${kind}`, vars)
+  const windows = tool === 'PowerShell' || /^[a-z]:[\\/]/i.test(projectPath ?? '')
+  if (input.dangerouslyDisableSandbox === true || (kind === 'run' && windows)) return t(`permission.title.noSandbox.${kind}`, vars)
   if (projectPath && (tool === 'Edit' || tool === 'Write') && typeof input.file_path === 'string') {
     const place = placeInProject(input.file_path, projectPath)
     if (place === 'settings') return t('permission.title.settings', vars)

@@ -241,7 +241,7 @@ impl ApprovalHost for ShellHost {
 /// The notification for a new request: title and body.
 pub fn notice(lang: &str, agent: &str, tool: &str) -> (String, String) {
     let key = match tool {
-        "Bash" => "notify.permission.run",
+        "Bash" | "PowerShell" => "notify.permission.run",
         "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => "notify.permission.change",
         "Read" | "Glob" | "Grep" | "LS" => "notify.permission.read",
         _ => "notify.permission.use",

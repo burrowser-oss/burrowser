@@ -67,7 +67,7 @@ fn worded(lang: &str, prefix: &str, req: &PermissionRequest) -> String {
     let path = || field("file_path").or_else(|| field("notebook_path")).or_else(|| field("path"));
     let t = |name: &str, vars: &[(&str, &str)]| tr_in(lang, &format!("{prefix}.{name}"), vars);
     match req.tool.as_str() {
-        "Bash" => match field("command") {
+        "Bash" | "PowerShell" => match field("command") {
             Some(c) => t("run", &[("command", &c)]),
             None => t("runAny", &[]),
         },
@@ -208,6 +208,7 @@ mod tests {
         assert_eq!(describe("en", &req("Read", json!({ "file_path": "/etc/hosts" }))), "Claude wants to read /etc/hosts");
         assert_eq!(describe("en", &req("Grep", json!({ "pattern": "x" }))), "Claude wants to read files");
         assert_eq!(describe("en", &req("Bash", json!({}))), "Claude wants to run a command");
+        assert_eq!(describe("en", &req("PowerShell", json!({ "command": "Get-ChildItem" }))), "Claude wants to run: Get-ChildItem");
         assert_eq!(describe("en", &req("mcp__x__y", json!({}))), "Claude wants to use mcp__x__y");
         let long = "a".repeat(400);
         assert_eq!(describe("en", &req("Bash", json!({ "command": long }))).chars().count(), "Claude wants to run: ".len() + DESCRIBE_CHARS + 1);

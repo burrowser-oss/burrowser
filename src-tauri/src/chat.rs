@@ -425,7 +425,7 @@ fn project_notice(lang: &str, agent: AgentId) -> Option<ChatEvent> {
 }
 
 /// The person's private places under the home folder that a project run never reads: keys and
-/// secret stores, personal files, macOS keychains, mail and messages, and every browser's own
+/// secret stores, personal files, system keychains, mail and messages, and every browser's own
 /// profile (cookies). Developer tool configs (npm, docker, kubectl, gh) are left out on purpose:
 /// denying them would stop ordinary builds in the project. Paths missing on this system are
 /// harmless entries. A folder that contains the project is dropped later, in `project_settings`.
@@ -460,6 +460,17 @@ const PRIVATE_HOME_PATHS: &[&str] = &[
     ".config/BraveSoftware",
     ".mozilla",
     ".local/share/keyrings",
+    "OneDrive",
+    "AppData/Local/Google/Chrome", // i18n-ignore: file path
+    "AppData/Local/Chromium", // i18n-ignore: file path
+    "AppData/Local/Microsoft/Edge", // i18n-ignore: file path
+    "AppData/Local/BraveSoftware", // i18n-ignore: file path
+    "AppData/Local/Vivaldi", // i18n-ignore: file path
+    "AppData/Roaming/Opera Software", // i18n-ignore: file path
+    "AppData/Roaming/Mozilla", // i18n-ignore: file path
+    "AppData/Local/Microsoft/Credentials", // i18n-ignore: file path
+    "AppData/Roaming/Microsoft/Credentials", // i18n-ignore: file path
+    "AppData/Roaming/Microsoft/Protect", // i18n-ignore: file path
 ];
 
 /// What Claude may not read (Read tool and sandboxed Bash): Burrowser's data, the browser profiles
@@ -825,7 +836,7 @@ mod tests {
         let d = claude_deny_read(data, &home.join(".burrowser/profiles"), Some(home));
         assert_eq!(&d[..2], [data.to_path_buf(), home.join(".burrowser")]);
         assert_eq!(d.len(), 2 + PRIVATE_HOME_PATHS.len());
-        for private in [".ssh", ".aws", ".gnupg", ".netrc", "Documents", "Desktop", "Downloads", "Library/Keychains"] {
+        for private in [".ssh", ".aws", ".gnupg", ".netrc", "Documents", "Desktop", "Downloads", "Library/Keychains", "AppData/Local/Google/Chrome", "AppData/Roaming/Microsoft/Protect"] {
             assert!(d.contains(&home.join(private)), "{private} is not denied");
         }
         // developer tool configs stay readable so builds in the project work

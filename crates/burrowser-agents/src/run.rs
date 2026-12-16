@@ -367,13 +367,22 @@ impl ClaudeAdapter {
         let spawn_err = |detail: String| AgentError::Spawn { agent: "Claude Code", detail };
         let (cfg, note) = claude_mcp_config(req);
         let secret = SecretFile::create(&self.secrets_dir, "claude-mcp", &cfg.to_string()).map_err(|e| spawn_err(e.to_string()))?;
-        let args = claude::args(&ClaudeRun {
+        let mut args = claude::args(&ClaudeRun {
             identities: &req.identities,
             mcp_config: secret.path(),
             resume: req.resume.as_deref(),
             person_language: req.person_language.as_deref(),
             project: req.project.as_ref().map(|p| claude::ClaudeProject { path: &p.path, deny_read: &self.deny_read, data_dir: &self.data_dir }),
         });
+        let mut secrets = vec![secret];
+        // an npm install starts through claude.cmd, and cmd.exe takes 8191 characters at most
+        if cfg!(windows) {
+            if let Some(i) = args.iter().position(|a| a == "--settings") {
+                let file = SecretFile::create(&self.secrets_dir, "claude-settings", &args[i + 1]).map_err(|e| spawn_err(e.to_string()))?;
+                args[i + 1] = file.path().to_string_lossy().into_owned();
+                secrets.push(file);
+            }
+        }
         // the project runs in its own folder; handoffs wait through the server's own timeout
         let env = if req.project.is_some() { vec![] } else { vec![("MCP_TOOL_TIMEOUT".into(), "900000".into())] };
         let handle = launch(
@@ -385,7 +394,7 @@ impl ClaudeAdapter {
                 env,
                 cwd: self.cwd.clone(),
                 stdin: Stdin::Once(req.prompt.clone()),
-                secrets: vec![secret],
+                secrets,
                 idle: None,
                 stop_grace: STOP_GRACE,
             },
