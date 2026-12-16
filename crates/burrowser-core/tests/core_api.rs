@@ -182,6 +182,11 @@ async fn leftovers_of_an_interrupted_clear_are_removed_at_startup() {
 #[tokio::test]
 async fn the_startup_sweep_goes_on_past_an_identity_it_cannot_clean() {
     use std::os::unix::fs::PermissionsExt;
+    // SAFETY: geteuid has no preconditions.
+    if unsafe { libc::geteuid() } == 0 {
+        eprintln!("running as root, which ignores folder permissions; skipped");
+        return;
+    }
     let tmp = tempfile::tempdir().unwrap();
     let c = core(tmp.path()).await;
     let a = c.create_identity("Alice").await.unwrap();

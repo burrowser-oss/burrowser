@@ -819,7 +819,8 @@ mod tests {
     #[test]
     fn claude_may_not_read_the_browser_profiles_or_burrowser_data() {
         let data = Path::new("/data/Burrowser");
-        let home = Path::new("/home/me");
+        // absolute on this system: a relative home is ignored
+        let home = Path::new(if cfg!(windows) { "C:/Users/me" } else { "/home/me" });
         // the default layout: all of ~/.burrowser (profiles with cookies, engine cache)
         let d = claude_deny_read(data, &home.join(".burrowser/profiles"), Some(home));
         assert_eq!(&d[..2], [data.to_path_buf(), home.join(".burrowser")]);

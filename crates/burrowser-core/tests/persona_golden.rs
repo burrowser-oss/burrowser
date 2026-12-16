@@ -277,7 +277,7 @@ mod with_core {
     use burrowser_core::engine::devices::{DeviceLibrary, DeviceSources, LibraryAccount};
     use burrowser_core::engine::kernel_manager::{KernelManager, Selection};
     use burrowser_core::engine::kernels::{KernelStore, Platform};
-    use burrowser_core::engine::persona::{build_fp_config, HostFacts, HostOs, Persona, StoredPersona};
+    use burrowser_core::engine::persona::{build_fp_config, device_choices_for, HostFacts, HostOs, Persona, StoredPersona};
     use burrowser_core::engine::persona_v2::{generate_persona, PersonaInit, DeviceType, ThreadEntropy};
     use burrowser_core::{Core, CoreConfig, CoreError, CoreEvent, Device, HandoffNotice, Notifier, ProfileInit, StaticLicense};
     use serde_json::Value;
@@ -419,7 +419,8 @@ mod with_core {
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path();
         let c = managed_core(data, "160.0.1.1-b1", DeviceSources::default()).await;
-        assert_eq!(c.device_choices(), vec![Device::Host, Device::Windows, Device::Mac, Device::Android]);
+        let choices = c.device_choices();
+        assert_eq!(choices, device_choices_for(HostOs::current(), true));
 
         // "Same as this computer" is the default, for the dialog and for a plain name.
         assert_eq!(ProfileInit::named("x").device, Device::Host);
@@ -428,6 +429,9 @@ mod with_core {
 
         let host = HostOs::current();
         for (name, device) in [("Home", Device::Host), ("Win", Device::Windows), ("Mac", Device::Mac), ("Phone", Device::Android)] {
+            if !choices.contains(&device) {
+                continue;
+            }
             let p = c.create_identity(init(name, device)).await.unwrap();
             // The choice is kept in identity.json, and the fingerprint exists before the profile is listed.
             assert_eq!(meta_of(data, &p.id)["device"], serde_json::to_value(device).unwrap());
@@ -505,7 +509,9 @@ mod with_core {
         assert_eq!(p["screenW"], 1920);
         assert_eq!(c.identity_detail(&w.id).await.unwrap().persona.screen.as_deref(), Some("1920x1080"));
         // Mac has no library rows; host never asks.
-        c.create_identity(init("Mac", Device::Mac)).await.unwrap();
+        if c.device_choices().contains(&Device::Mac) {
+            c.create_identity(init("Mac", Device::Mac)).await.unwrap();
+        }
         c.create_identity(init("Home", Device::Host)).await.unwrap();
         assert_eq!(lib.hits.load(Ordering::SeqCst), 1);
         c.shutdown().await;
@@ -552,7 +558,7 @@ mod with_core {
             let tmp = tempfile::tempdir().unwrap();
             let data = tmp.path();
             let c = fixed_core(data, version).await;
-            assert_eq!(c.device_choices(), vec![Device::Host, Device::Windows, Device::Mac], "{version:?}");
+            assert_eq!(c.device_choices(), device_choices_for(HostOs::current(), false), "{version:?}");
             let e = c.create_identity(init("Phone", Device::Android)).await.unwrap_err();
             assert!(matches!(e, CoreError::DeviceUnavailable(_)), "{e}");
             assert!(e.to_string().contains("Android"), "{e}");

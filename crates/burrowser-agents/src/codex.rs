@@ -216,6 +216,7 @@ impl AgentAdapter for CodexAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::run::tests_support::*;
     use serde_json::json;
 

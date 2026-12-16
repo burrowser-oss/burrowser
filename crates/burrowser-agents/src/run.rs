@@ -776,6 +776,7 @@ pub(crate) mod tests_support {
         RunRequest { prompt: "Check my inbox".into(), identities: vec!["Work".into()], endpoint: McpEndpoint::local(47800, "t0k"), resume: None, project: None, fresh_prompt: None, person_language: None }
     }
 
+    #[cfg(unix)]
     pub async fn collect(mut h: RunHandle) -> Vec<ChatEvent> {
         let mut out = vec![];
         while let Some(e) = h.events.recv().await {
@@ -1118,7 +1119,9 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
         assert!(!live_groups().contains(&pid));
     }
 
+    #[cfg(unix)]
     struct Capture(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+    #[cfg(unix)]
     impl LineParser for Capture {
         fn push_line(&mut self, line: &str) -> Vec<ChatEvent> {
             self.0.lock().unwrap().push(line.to_string());
@@ -1126,6 +1129,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
         }
     }
 
+    #[cfg(unix)]
     fn launch_of(bin: PathBuf, cwd: &Path) -> Launch {
         Launch {
             agent: "Test",
@@ -1140,6 +1144,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
         }
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn an_env_node_script_starts_when_only_the_login_path_has_node() {
         use std::os::unix::fs::PermissionsExt;
@@ -1161,6 +1166,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
         assert_eq!(seen.lock().unwrap().iter().map(|l| l.trim()).collect::<Vec<_>>(), ["node-from-login-path"]);
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn the_binary_folder_is_on_the_childs_path() {
         let tmp = tempfile::tempdir().unwrap();

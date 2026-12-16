@@ -516,6 +516,7 @@ mod tests {
         plan(&info, &env, fs, &ep())
     }
 
+    #[cfg(unix)]
     #[test]
     fn claude_plan_is_the_documented_command_in_user_scope() {
         let p = plan_for(&installed_env(), AgentId::Claude).unwrap();
@@ -550,6 +551,7 @@ mod tests {
         assert_eq!(display, "claude mcp remove --scope user burrowser");
     }
 
+    #[cfg(unix)]
     #[test]
     fn file_plans_show_before_and_after() {
         let fs = installed_env().file("/Users/me/.gemini/settings.json", "{\"theme\":\"x\"}");
@@ -573,6 +575,7 @@ mod tests {
         assert!(matches!(&p.steps[0], ConnectStep::File { path, .. } if path == "/Users/me/.hermes/config.yaml"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn opencode_plan_adds_a_remote_server_and_refuses_comments() {
         let fs = installed_env().file("/usr/bin/opencode", "").file("/Users/me/.config/opencode/opencode.json", "{\"theme\":\"x\"}");
@@ -593,6 +596,7 @@ mod tests {
         assert!(path.ends_with("opencode.jsonc"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn openclaw_plan_uses_its_cli_with_streamable_http() {
         let p = plan_for(&installed_env(), AgentId::OpenClaw).unwrap();

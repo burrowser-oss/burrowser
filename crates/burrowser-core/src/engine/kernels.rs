@@ -1020,13 +1020,15 @@ pub fn extract_with_zip_crate(zip_path: &Path, dest: &Path, max_bytes: u64) -> R
             }
         }
     }
+    #[cfg(unix)]
     for (path, link_target) in links {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        #[cfg(unix)]
         std::os::unix::fs::symlink(&link_target, &path)?;
-        #[cfg(not(unix))]
+    }
+    #[cfg(not(unix))]
+    if let Some((path, link_target)) = links.first() {
         return Err(KernelError::Archive(format!("symbolic link {} -> {link_target} is not supported on this platform", path.display())));
     }
     check_tree(dest, max_bytes)

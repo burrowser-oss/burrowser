@@ -8,9 +8,10 @@ use std::time::Duration;
 use burrowser_core::engine::geo::{exit_for_launch, lookup, read_cache, route_key, CachedExit, CACHE_TTL, MAX_STALE};
 use burrowser_core::engine::persona::{build_fp_config, HostFacts, HostOs, Persona, ScreenFacts};
 use burrowser_core::{
-    Core, CoreConfig, CoreError, ExitGeo, GeoSource, HandoffNotice, MemorySecretStore, Notifier, ProxyConfig, ProxyFailure,
-    ProxyScheme, StaticLicense,
+    ExitGeo, ProxyConfig, ProxyFailure, ProxyScheme,
 };
+#[cfg(unix)]
+use burrowser_core::{Core, CoreConfig, CoreError, GeoSource, HandoffNotice, MemorySecretStore, Notifier, StaticLicense};
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
@@ -169,12 +170,15 @@ fn fp_config_uses_exit_geo() {
     assert!(c.get("webrtc").is_none());
 }
 
+#[cfg(unix)]
 struct NoNotes;
 
+#[cfg(unix)]
 impl Notifier for NoNotes {
     fn notify(&self, _n: HandoffNotice) {}
 }
 
+#[cfg(unix)]
 async fn core_with(dir: &std::path::Path, kernel: std::path::PathBuf, geo: Vec<String>) -> Core {
     let mut cfg = CoreConfig::new("t".repeat(64), Arc::new(StaticLicense("tok".into())));
     cfg.profiles_dir = dir.join("profiles");

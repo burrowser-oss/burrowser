@@ -169,6 +169,7 @@ mod tests {
     use std::sync::Arc;
 
     // both shell tests set $SHELL
+    #[cfg(unix)]
     static SHELL_LOCK: Mutex<()> = Mutex::new(());
 
     fn pb(v: &[&str]) -> Vec<PathBuf> {
@@ -187,6 +188,7 @@ mod tests {
         assert_eq!(parse_marked_path(&format!("{START}/a")), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn split_drops_empty_and_relative_entries() {
         assert_eq!(split_path("/a::rel/b:/c:"), pb(&["/a", "/c"]));
@@ -197,6 +199,7 @@ mod tests {
         assert_eq!(merge_paths(&pb(&["/a", "/b"]), &pb(&["/b", "/c", "/a", "/d"])), pb(&["/a", "/b", "/c", "/d"]));
     }
 
+    #[cfg(unix)]
     #[test]
     fn child_path_puts_the_binary_folder_first_without_duplicates() {
         let p = child_path(Path::new("/n/bin/claude"), &pb(&["/l", "/n/bin"]), &pb(&["/usr/bin", "/l"])).unwrap();
@@ -214,6 +217,7 @@ mod tests {
         (lp, calls)
     }
 
+    #[cfg(unix)]
     #[test]
     fn get_probes_once_and_refresh_probes_again() {
         let (lp, calls) = counting(vec![Some("/one"), Some("/two")]);

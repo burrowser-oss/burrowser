@@ -120,8 +120,7 @@ pub fn project_settings(project: &Path, deny_read: &[PathBuf], data_dir: &Path) 
     let mut ask = vec![];
     let mut deny_write = vec![];
     if usable(project) {
-        let root = project.to_string_lossy();
-        let root = root.trim_matches('/');
+        let root = rule_path(&project.to_string_lossy(), cfg!(windows));
         for tool in ["Edit", "Write"] {
             ask.push(format!("{tool}(//{root}/.mcp.json)"));
         }
@@ -153,14 +152,27 @@ fn usable(p: &Path) -> bool {
     p.is_absolute() && p.components().count() > 1
 }
 
+/// A path as permission rules write it after the leading "//". Claude Code matches Windows paths in
+/// POSIX form: `C:\Users\me` is `/c/Users/me`, and a rule with backslashes or `C:` matches nothing.
+fn rule_path(p: &str, windows: bool) -> String {
+    if !windows {
+        return p.trim_matches('/').to_string();
+    }
+    let p = p.strip_prefix(r"\\?\").unwrap_or(p).replace('\\', "/");
+    match p.split_once(':') {
+        Some((drive, rest)) if drive.len() == 1 => format!("{}/{}", drive.to_ascii_lowercase(), rest.trim_matches('/')),
+        _ => p.trim_matches('/').to_string(),
+    }
+}
+
 /// `Tool(//abs/path/**)`: a rule path starting with "//" is an absolute path.
 fn rule(tool: &str, p: &Path) -> String {
-    format!("{tool}(//{}/**)", p.to_string_lossy().trim_matches('/'))
+    format!("{tool}(//{}/**)", rule_path(&p.to_string_lossy(), cfg!(windows)))
 }
 
 /// `Tool(//abs/path)`: the path itself, for a single file.
 fn exact(tool: &str, p: &Path) -> String {
-    format!("{tool}(//{})", p.to_string_lossy().trim_matches('/'))
+    format!("{tool}(//{})", rule_path(&p.to_string_lossy(), cfg!(windows)))
 }
 
 /// Arguments after the `claude` executable. The prompt itself goes to stdin so it can never
@@ -380,6 +392,7 @@ mod tests {
         })
     }
 
+    #[cfg(unix)]
     fn settings_of(a: &[String]) -> Value {
         serde_json::from_str(&flag(a, "--settings").unwrap()).unwrap()
     }
@@ -400,6 +413,7 @@ mod tests {
         assert!(!a.iter().any(|x| x.contains("Bearer") || x.contains("bypassPermissions")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn project_mode_settings_deny_reading_private_folders() {
         let s = settings_of(&project_args(&private_dirs()));
@@ -413,6 +427,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn project_mode_never_emits_rules_for_relative_or_root_paths() {
         let dirs = vec![PathBuf::from("/"), PathBuf::from(""), PathBuf::from(".ssh"), PathBuf::from("/Users/me/.aws")];
@@ -430,6 +445,7 @@ mod tests {
         assert_eq!(s["sandbox"]["filesystem"]["denyWrite"], json!([]));
     }
 
+    #[cfg(unix)]
     #[test]
     fn project_mode_asks_before_changing_the_projects_agent_config() {
         let s = settings_of(&project_args(&private_dirs()));
@@ -454,6 +470,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_denied_folder_that_holds_the_project_is_dropped() {
         let deny = vec![PathBuf::from("/Users/me/Documents"), PathBuf::from("/Users/me/.ssh"), PathBuf::from("/Users/me/.netrc")];
@@ -469,12 +486,31 @@ mod tests {
     }
 
     #[test]
+    fn rule_paths_are_posix_on_windows() {
+        assert_eq!(rule_path(r"C:\Users\me\.ssh", true), "c/Users/me/.ssh");
+        assert_eq!(rule_path(r"\\?\D:\My Project", true), "d/My Project");
+        assert_eq!(rule_path("C:/Users/me/", true), "c/Users/me");
+        assert_eq!(rule_path("/Users/me/a\\b", false), "Users/me/a\\b", "a backslash is an ordinary character elsewhere");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn project_mode_denies_private_folders_on_windows() {
+        let deny = vec![PathBuf::from(r"C:\Users\me\.ssh"), PathBuf::from(r"C:\"), PathBuf::from(r"C:\Users\me\Documents")];
+        let s: Value = serde_json::from_str(&project_settings(Path::new(r"C:\Users\me\Documents\site"), &deny, Path::new(r"C:\Data"))).unwrap();
+        assert_eq!(s["permissions"]["deny"], json!(["Read(//c/Users/me/.ssh/**)", "Read(//c/Users/me/.ssh)", "Edit(//c/Data/**)", "Write(//c/Data/**)"]));
+        assert_eq!(s["permissions"]["ask"][0], "Edit(//c/Users/me/Documents/site/.mcp.json)");
+        assert_eq!(s["sandbox"]["filesystem"]["denyRead"], json!([r"C:\Users\me\.ssh"]));
+    }
+
+    #[test]
     fn project_mode_allows_web_tools() {
         let a = project_args(&[]);
         let i = a.iter().position(|x| x == "--allowedTools").unwrap();
         assert_eq!(&a[i + 1..i + 4], ["mcp__burrowser", "WebFetch", "WebSearch"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn project_mode_denies_reading_private_folders_outright() {
         let s = settings_of(&project_args(&private_dirs()));

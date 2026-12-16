@@ -154,6 +154,7 @@ impl AgentAdapter for OpenClawAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::run::tests_support::*;
 
     const DOC_OK: &str = r#"{

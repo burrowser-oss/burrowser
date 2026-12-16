@@ -334,7 +334,7 @@ fn detected_host_is_consistent_with_this_machine() {
         assert!(s.width >= s.avail_width && s.height >= s.avail_height && s.avail_height > 0);
     }
     if let Some(tz) = &h.timezone {
-        assert!(tz.contains('/') || tz == "UTC", "{tz}");
+        assert!(tz.contains('/') || tz == "UTC" || tz == "GMT", "{tz}");
     }
 }
 
@@ -563,6 +563,9 @@ async fn the_kernel_inherits_only_fds_3_and_4_of_ours() {
         eprintln!("lsof not found; skipped");
         return;
     }
+    // Whatever started the tests may have left its own inheritable fds open (GitHub's macOS runner does).
+    // SAFETY: F_GETFD only reads the flags of a number, open or not.
+    let outer: Vec<u32> = (5..1024).filter(|fd| matches!(unsafe { libc::fcntl(*fd, libc::F_GETFD) }, f if f >= 0 && f & libc::FD_CLOEXEC == 0)).map(|fd| fd as u32).collect();
     let tmp = tempfile::tempdir().unwrap();
     let out = tmp.path().join("fds.txt");
     // The script's own open fds (lsof -F f prints one "f<fd>" line per descriptor).
@@ -572,7 +575,7 @@ async fn the_kernel_inherits_only_fds_3_and_4_of_ours() {
     tokio::time::timeout(Duration::from_secs(5), ex.wait_for(|e| *e)).await.unwrap().unwrap();
     let text = std::fs::read_to_string(&out).unwrap();
     // 255 is where bash (/bin/sh on macOS) keeps the script it is reading.
-    let mut fds: Vec<u32> = text.lines().filter_map(|l| l.strip_prefix('f')?.parse().ok()).filter(|f| *f != 255).collect();
+    let mut fds: Vec<u32> = text.lines().filter_map(|l| l.strip_prefix('f')?.parse().ok()).filter(|f| *f != 255 && !outer.contains(f)).collect();
     fds.sort();
     assert_eq!(fds, vec![0, 1, 2, 3, 4], "only stdio and the pipe pair: {text}");
 }

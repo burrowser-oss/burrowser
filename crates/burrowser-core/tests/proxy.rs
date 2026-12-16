@@ -128,6 +128,7 @@ async fn password_never_leaves_keychain() {
     let tmp = tempfile::tempdir().unwrap();
     let secrets = Arc::new(FlakyStore::default());
     // A kernel that records its arguments and prints them to stderr, then exits during startup.
+    #[cfg(unix)]
     let args_file = tmp.path().join("args.txt");
     #[cfg(unix)]
     let kernel = {

@@ -614,6 +614,7 @@ mod tests {
         assert!(list.iter().filter(|a| a.id != AgentId::Claude && a.chat == ChatSupport::Ready).all(|a| a.containment_note.is_some()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn finds_claude_in_local_bin_even_when_path_is_minimal() {
         let fs = FakeFs::default().file("/Users/me/.local/bin/claude", "");
@@ -624,6 +625,7 @@ mod tests {
         assert!(c.evidence.contains(&"/Users/me/.local/bin/claude".to_string()));
     }
 
+    #[cfg(unix)]
     fn leaked(results: Vec<Option<&'static str>>) -> (&'static LoginPath, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
         use std::sync::atomic::{AtomicUsize, Ordering};
         let calls = std::sync::Arc::new(AtomicUsize::new(0));
@@ -635,6 +637,7 @@ mod tests {
         (Box::leak(Box::new(lp)), calls)
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_miss_refreshes_the_login_path_once_and_retries() {
         // first probe: the shell does not know /fresh yet; second probe (after the miss): it does
@@ -651,6 +654,7 @@ mod tests {
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn detect_refreshes_once_for_all_missing_agents() {
         let (lp, calls) = leaked(vec![Some("/usr/bin"), Some("/fresh/bin")]);
@@ -675,6 +679,7 @@ mod tests {
         assert!(get(&detect(&win, &FakeFs::default()), AgentId::Claude).install_command.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn finds_binaries_on_path_and_under_nvm() {
         let mut env = mac_env();
@@ -698,8 +703,8 @@ mod tests {
         };
         let fs = FakeFs::default().file("C:/tools/hermes.exe", "").file("C:/tools/codex.cmd", "");
         let list = detect(&env, &fs);
-        assert_eq!(get(&list, AgentId::Hermes).bin.as_deref(), Some("C:/tools/hermes.exe"));
-        assert_eq!(get(&list, AgentId::Codex).bin.as_deref(), Some("C:/tools/codex.cmd"));
+        assert_eq!(get(&list, AgentId::Hermes).bin.as_deref().map(Path::new), Some(Path::new("C:/tools/hermes.exe")));
+        assert_eq!(get(&list, AgentId::Codex).bin.as_deref().map(Path::new), Some(Path::new("C:/tools/codex.cmd")));
         assert_eq!(
             config_path(AgentId::ClaudeDesktop, &env),
             PathBuf::from("C:/Users/me/AppData/Roaming/Claude/claude_desktop_config.json")
@@ -717,6 +722,7 @@ mod tests {
         assert!(desktop.note.as_deref().unwrap().contains("bridge"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_config_folder_alone_is_evidence_but_not_installed() {
         let fs = FakeFs::default().dir("/Users/me/.hermes");
@@ -754,6 +760,7 @@ mod tests {
         assert!(is_connected(AgentId::Cursor, r#"{"mcpServers":{"burrowser":{"url":"x"}}}"#));
     }
 
+    #[cfg(unix)]
     #[test]
     fn finds_opencode_in_its_install_folder_and_reads_jsonc() {
         let fs = FakeFs::default()

@@ -108,7 +108,9 @@ fn task_counts(store: &crate::tasks::TaskStore) -> (usize, usize) {
 /// Sent to the UI when the tray asks for a screen: `{ section }`.
 pub const EV_NAVIGATE: &str = "bw://navigate";
 
+#[cfg(target_os = "macos")]
 const IDLE_ICON: &[u8] = include_bytes!("../icons/tray/trayTemplate@2x.png");
+#[cfg(target_os = "macos")]
 const ATTENTION_ICON: &[u8] = include_bytes!("../icons/tray/trayAttentionTemplate@2x.png");
 #[cfg(not(target_os = "macos"))]
 const COLOR_ICON: &[u8] = include_bytes!("../icons/32x32.png");
@@ -117,7 +119,7 @@ fn icon(attention: bool) -> Image<'static> {
     #[cfg(not(target_os = "macos"))]
     {
         let _ = attention;
-        return Image::from_bytes(COLOR_ICON).expect("bundled tray icon");
+        Image::from_bytes(COLOR_ICON).expect("bundled tray icon")
     }
     #[cfg(target_os = "macos")]
     Image::from_bytes(if attention { ATTENTION_ICON } else { IDLE_ICON }).expect("bundled tray icon")

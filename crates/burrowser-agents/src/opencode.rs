@@ -246,6 +246,7 @@ impl AgentAdapter for OpenCodeAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::run::tests_support::*;
 
     /// Captured from opencode 1.18.30 against a scripted model during research.
