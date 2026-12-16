@@ -6,6 +6,7 @@ import { SaveTaskSheet } from '../components/SaveTaskSheet'
 import { Avatar, Dialog, Skeleton } from '../components/ui'
 import { emptyThread, noticeText, reduceThread } from '../lib/thread'
 import { describeTool } from '../lib/tools'
+import { Markdown } from '../components/markdown'
 import { PermissionCard } from '../components/permission'
 import { useProjects } from '../projectsStore'
 import { projectLabel } from '../lib/projects'
@@ -248,7 +249,7 @@ export function TaskDetail({
                     <p className="task-run__text">{o.note?.trim() || (o.permission ? permissionAsked(agentName(r.agent ?? task.agent, agents), o.permission.tool, t) : t('task.permission.unknown'))}</p>
                   )}
                   {o.status === 'failed' && <p className="task-run__text">{o.reason}</p>}
-                  {r.summary && <p className="task-run__text">{r.summary}</p>}
+                  {r.summary && <Markdown className="task-run__text" text={r.summary} />}
                   {r.downloads && r.downloads.length > 0 && (
                     <div className="run-downloads" aria-label={t('task.downloads')}>
                       {r.downloads.map((p) => (
@@ -358,7 +359,7 @@ function LiveRun({ runId, agent }: { runId: string; agent: string }) {
     <div className="task-live" role="log" aria-label={t('task.live.label')} tabIndex={0}>
       {lines.length === 0 && <p className="task-live__wait">{t('task.live.starting', { agent })}</p>}
       {lines.map((it) => {
-        if (it.kind === 'agent') return <p className="task-live__text" key={it.id}>{it.text}</p>
+        if (it.kind === 'agent') return <Markdown className="task-live__text" key={it.id} text={it.text} />
         if (it.kind === 'notice') return <p className="task-live__text" key={it.id}>{noticeText(it, t)}</p>
         if (it.kind === 'download') return <p className="task-live__text" key={it.id}>{t('chat.downloaded', { name: it.name })}</p>
         if (it.kind === 'tools')

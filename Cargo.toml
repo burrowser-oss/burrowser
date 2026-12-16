@@ -8,10 +8,15 @@ edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/burrowser-oss/burrowser"
 homepage = "https://burrowser.com"
-version = "0.1.0"
+version = "0.1.1"
 
 [profile.release]
 opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# Stripping a proc macro leaves a library that macOS 27 refuses to load ("mis-aligned LINKEDIT
+# string pool"), which rustc reports as "can't find crate". Build-time code never ships.
+[profile.release.build-override]
+strip = false

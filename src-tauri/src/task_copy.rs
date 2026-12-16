@@ -4,6 +4,7 @@ use crate::tasks::{RunOutcome, RunRecord, Task};
 use burrowser_core::mcp::PermissionRequest;
 use crate::i18n::tr_in;
 use chrono::{Local, TimeZone};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 /// Most characters of a summary shown in a notification.
 const BODY_CHARS: usize = 180;
@@ -14,6 +15,32 @@ pub fn clip(s: &str, max: usize) -> String {
         Some((i, _)) => format!("{}…", &s[..i]),
         None => s.to_string(),
     }
+}
+
+/// An agent's Markdown as plain text, one line per block: notifications show the marks as written.
+fn plain(md: &str) -> String {
+    let mut out = String::new();
+    let new_line = |out: &mut String| {
+        if !out.is_empty() && !out.ends_with('\n') && !out.ends_with("\n- ") && out != "- " {
+            out.push('\n');
+        }
+    };
+    for e in Parser::new_ext(md, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS) {
+        match e {
+            Event::Text(t) | Event::Code(t) => out.push_str(&t),
+            Event::SoftBreak | Event::HardBreak => out.push('\n'),
+            Event::Start(Tag::Item) => {
+                new_line(&mut out);
+                out.push_str("- ");
+            }
+            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::CodeBlock(_) | Tag::TableHead | Tag::TableRow) => new_line(&mut out),
+            Event::End(TagEnd::TableCell) => out.push_str(", "),
+            Event::End(TagEnd::TableHead | TagEnd::TableRow) => out.truncate(out.trim_end_matches(", ").len()),
+            Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::CodeBlock | TagEnd::Item) => new_line(&mut out),
+            _ => {}
+        }
+    }
+    out.trim().to_string()
 }
 
 /// Most characters of a command or path quoted in [`describe`].
@@ -113,8 +140,8 @@ pub fn notice_for(lang: &str, task_name: &str, outcome: &RunOutcome, summary: Op
     match outcome {
         RunOutcome::Running | RunOutcome::Stopped => None,
         RunOutcome::Done => {
-            let body = match summary.map(str::trim).filter(|s| !s.is_empty()) {
-                Some(s) => clip(s, BODY_CHARS),
+            let body = match summary.map(plain).filter(|s| !s.is_empty()) {
+                Some(s) => clip(&s, BODY_CHARS),
                 None => t("taskNotice.done.body", &[]),
             };
             Some((t("taskNotice.done.title", &task), body))
@@ -232,6 +259,18 @@ mod tests {
             notice_for("en", "Inbox", &RunOutcome::Done, None, None),
             Some(("Inbox: done".into(), "Finished. Open Burrowser to see what it did.".into()))
         );
+    }
+
+    #[test]
+    fn done_summary_is_shown_without_markdown() {
+        let body = |s: &str| notice_for("en", "T", &RunOutcome::Done, Some(s), None).unwrap().1;
+        assert_eq!(body("## Orders\n\n**Desk** shipped, see [the order](https://shop.example/1) and `notes.txt`."), "Orders\nDesk shipped, see the order and notes.txt.");
+        assert_eq!(body("- [x] one\n- two\n  - three\n\n1. first"), "- one\n- two\n- three\n- first");
+        assert_eq!(body("| Order | Status |\n|---|---|\n| Desk | ~~late~~ Shipped |"), "Order, Status\nDesk, late Shipped");
+        assert_eq!(body("```sh\nls\n```\n> done<br>now"), "ls\ndonenow");
+        assert_eq!(body("5 * 3 < 20 & snake_case_name\nnext"), "5 * 3 < 20 & snake_case_name\nnext");
+        // nothing readable left: the standard line instead of an empty notification
+        assert_eq!(body("---"), "Finished. Open Burrowser to see what it did.");
     }
 
     #[test]

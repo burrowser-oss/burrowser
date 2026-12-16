@@ -45,6 +45,7 @@ import { pickerProfiles } from '../lib/profileList'
 import { useProjects } from '../projectsStore'
 import { projectFor } from '../lib/projects'
 import { isBlank } from '../lib/conversations'
+import { Markdown } from '../components/markdown'
 import { PermissionCard } from '../components/permission'
 import { DownloadRow } from '../components/projects'
 
@@ -699,7 +700,7 @@ function ThreadItem({
               {it.agent}
               <span className="bw-msg__meta">{formatDate(it.at, lang, { hour: 'numeric', minute: '2-digit' })}</span>
             </div>
-            <div className="bw-msg__body msg-body">{it.text}</div>
+            <Markdown className="bw-msg__body" text={it.text} />
           </div>
         </div>
       )

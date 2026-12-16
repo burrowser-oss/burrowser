@@ -37,6 +37,7 @@ uuid = { version = "1", features = ["v4"] }
 url = "2"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 log = "0.4"
+pulldown-cmark = { version = "0.13", default-features = false }
 base64 = "0.22"
 semver = "1"
 sys-locale = "0.3"
