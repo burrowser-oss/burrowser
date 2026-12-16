@@ -570,11 +570,15 @@ async fn the_kernel_inherits_only_fds_3_and_4_of_ours() {
     let out = tmp.path().join("fds.txt");
     // The script's own open fds (lsof -F f prints one "f<fd>" line per descriptor).
     let body = format!("lsof -a -p $$ -d 0-1023 -F f > '{}' 2>/dev/null\n{ANSWER}\nsleep 0.2\nexit 0", out.display());
-    let k = burrowser_core::engine::launcher::launch(&fake_kernel(tmp.path(), &body)).await.unwrap();
+    let spec = fake_kernel(tmp.path(), &body);
+    // bash, not sh: dash (sh on Ubuntu) keeps its script and saved stdio on fds 10 to 12.
+    let script = std::fs::read_to_string(&spec.kernel).unwrap().replacen("#!/bin/sh", "#!/bin/bash", 1);
+    std::fs::write(&spec.kernel, script).unwrap();
+    let k = burrowser_core::engine::launcher::launch(&spec).await.unwrap();
     let mut ex = k.exit_signal();
     tokio::time::timeout(Duration::from_secs(5), ex.wait_for(|e| *e)).await.unwrap().unwrap();
     let text = std::fs::read_to_string(&out).unwrap();
-    // 255 is where bash (/bin/sh on macOS) keeps the script it is reading.
+    // 255 is where bash keeps the script it is reading.
     let mut fds: Vec<u32> = text.lines().filter_map(|l| l.strip_prefix('f')?.parse().ok()).filter(|f| *f != 255 && !outer.contains(f)).collect();
     fds.sort();
     assert_eq!(fds, vec![0, 1, 2, 3, 4], "only stdio and the pipe pair: {text}");
