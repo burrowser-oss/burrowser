@@ -726,7 +726,7 @@
   "signin.lead.manual": "你的账号用来解锁浏览器内核。你的个人资料、登录状态和历史记录都留在这台电脑上。",
   "signin.createAccount": "创建账号",
   "signin.haveAccount": "我已有账号",
-  "signin.dashboardHint": "在你的控制台点“Open Burrowser”，一键就能在这里登录。",
+  "signin.dashboardHint": "在网站登录后，回到这里确认即可。如果没有自动弹出，请在控制台点“Open Burrowser”。",
   "signin.orPaste": "或者粘贴你的 API 密钥",
   "signin.apiKey": "API 密钥",
   "signin.apiKey.hint": "在控制台的“API key”下面找到它。",

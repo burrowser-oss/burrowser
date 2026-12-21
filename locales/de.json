@@ -743,7 +743,7 @@
   "signin.lead.manual": "Dein Konto schaltet die Browser-Engine frei. Deine Profile, Anmeldungen und dein Verlauf bleiben auf diesem Computer.",
   "signin.createAccount": "Konto erstellen",
   "signin.haveAccount": "Ich habe ein Konto",
-  "signin.dashboardHint": "In deinem Dashboard meldet dich die Schaltfläche „Open Burrowser“ hier mit einem Klick an.",
+  "signin.dashboardHint": "Nach der Anmeldung auf der Website bestätigst du sie hier. Falls nichts erscheint, klicke in deinem Dashboard auf „Open Burrowser“.",
   "signin.orPaste": "oder füge deinen API-Schlüssel ein",
   "signin.apiKey": "API-Schlüssel",
   "signin.apiKey.hint": "Du findest ihn in deinem Dashboard unter „API-Schlüssel“.",

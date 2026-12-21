@@ -23,3 +23,8 @@ export function showSignInSheet({ prompt, person, handoff, shown }: SheetInputs)
   if (shown || person || prompt === 'person') return true
   return prompt === 'agent' && handoff === 'signin'
 }
+
+/** The website's sign-in or sign-up page. `app=1` makes it open Burrowser again once the person is signed in. */
+export function signInUrl(server: string, page: 'login' | 'register'): string {
+  return `${server}/${page}?app=1`
+}

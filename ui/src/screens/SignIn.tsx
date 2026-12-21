@@ -3,6 +3,7 @@ import { CircleAlert } from 'lucide-react'
 import { api, errorText, isMock } from '../bridge'
 import { Dialog } from '../components/ui'
 import { useI18n } from '../i18n'
+import { signInUrl } from '../lib/signin'
 import { useApp } from '../store'
 
 /** Why the sheet is up: an agent or the person is about to start a browser, or the person asked. */
@@ -67,10 +68,10 @@ export function SignInSheet({ reason, onClose }: { reason: SignInReason; onClose
         </div>
 
         <div className="signin__web">
-          <button className="bw-btn bw-btn--secondary" onClick={() => void api.openExternal(`${server}/register`)}>
+          <button className="bw-btn bw-btn--secondary" onClick={() => void api.openExternal(signInUrl(server, 'register'))}>
             {t('signin.createAccount')}
           </button>
-          <button className="bw-btn bw-btn--secondary" onClick={() => void api.openExternal(`${server}/login`)}>
+          <button className="bw-btn bw-btn--secondary" onClick={() => void api.openExternal(signInUrl(server, 'login'))}>
             {t('signin.haveAccount')}
           </button>
         </div>

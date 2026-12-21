@@ -758,7 +758,7 @@
   "signin.lead.manual": "Votre compte déverrouille le moteur du navigateur. Vos profils, connexions et historique restent sur cet ordinateur.",
   "signin.createAccount": "Créer un compte",
   "signin.haveAccount": "J'ai un compte",
-  "signin.dashboardHint": "Sur votre tableau de bord, le bouton « Open Burrowser » vous connecte ici en un clic.",
+  "signin.dashboardHint": "Après votre connexion sur le site, confirmez-la ici. Si rien ne s'affiche, cliquez sur « Open Burrowser » dans votre tableau de bord.",
   "signin.orPaste": "ou collez votre clé API",
   "signin.apiKey": "Clé API",
   "signin.apiKey.hint": "Vous la trouverez sur votre tableau de bord, sous « Clé API ».",

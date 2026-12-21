@@ -758,7 +758,7 @@
   "signin.lead.manual": "Tu cuenta desbloquea el motor del navegador. Tus perfiles, inicios de sesión e historial se quedan en este equipo.",
   "signin.createAccount": "Crear cuenta",
   "signin.haveAccount": "Ya tengo una cuenta",
-  "signin.dashboardHint": "En tu panel, Abrir Burrowser inicia tu sesión aquí con un clic.",
+  "signin.dashboardHint": "Cuando inicies sesión en el sitio web, confírmalo aquí. Si no aparece nada, haz clic en Open Burrowser en tu panel.",
   "signin.orPaste": "o pega tu clave de API",
   "signin.apiKey": "Clave de API",
   "signin.apiKey.hint": "Encuéntrala en tu panel, en Clave de API.",

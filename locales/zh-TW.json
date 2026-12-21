@@ -726,7 +726,7 @@
   "signin.lead.manual": "你的帳號會解鎖瀏覽器引擎。你的設定檔、登入狀態和瀏覽紀錄都留在這台電腦上。",
   "signin.createAccount": "建立帳號",
   "signin.haveAccount": "我已經有帳號",
-  "signin.dashboardHint": "在你的控制台按「Open Burrowser」，一鍵就能在這裡登入。",
+  "signin.dashboardHint": "在網站登入後，回到這裡確認即可。如果沒有自動跳出，請在控制台按「Open Burrowser」。",
   "signin.orPaste": "或貼上你的 API 金鑰",
   "signin.apiKey": "API 金鑰",
   "signin.apiKey.hint": "在你的控制台的「API key」下可以找到。",

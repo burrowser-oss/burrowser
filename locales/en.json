@@ -745,7 +745,7 @@
   "signin.lead.manual": "Your account unlocks the browser engine. Your profiles, sign-ins and history stay on this computer.",
   "signin.createAccount": "Create account",
   "signin.haveAccount": "I have an account",
-  "signin.dashboardHint": "On your dashboard, Open Burrowser signs you in here in one click.",
+  "signin.dashboardHint": "Once you sign in on the website, Burrowser asks you to confirm here. If it doesn't, click Open Burrowser on your dashboard.",
   "signin.orPaste": "or paste your API key",
   "signin.apiKey": "API key",
   "signin.apiKey.hint": "Find it on your dashboard under API key.",

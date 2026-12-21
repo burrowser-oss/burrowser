@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppSnapshot } from '../bridge/types'
 import { createDialogStack } from './dialogStack'
-import { showSignInSheet } from './signin'
+import { showSignInSheet, signInUrl } from './signin'
 
 // The mock bridge mirrors the shell: signed out, Open brings up the sign-in sheet and waits.
 async function mockFor(scenario: string) {
@@ -156,5 +156,12 @@ describe('default server', () => {
     const snap = await api.appState()
     expect(snap.defaultServerUrl).toBe('http://127.0.0.1:8787')
     expect(snap.serverUrl).toBe(snap.defaultServerUrl)
+  })
+})
+
+describe('signInUrl', () => {
+  it('marks the page as opened by the app', () => {
+    expect(signInUrl('https://burrowser.com', 'login')).toBe('https://burrowser.com/login?app=1')
+    expect(signInUrl('http://127.0.0.1:8787', 'register')).toBe('http://127.0.0.1:8787/register?app=1')
   })
 })

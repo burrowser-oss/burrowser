@@ -726,7 +726,7 @@
   "signin.lead.manual": "アカウントでブラウザエンジンが使えるようになります。プロファイル、ログイン情報、履歴はこのコンピュータに残ります。",
   "signin.createAccount": "アカウントを作成",
   "signin.haveAccount": "アカウントを持っています",
-  "signin.dashboardHint": "ダッシュボードの「Open Burrowser」を押すと、ワンクリックでここにログインできます。",
+  "signin.dashboardHint": "ウェブサイトでログインすると、ここに確認が表示されます。表示されないときは、ダッシュボードの「Open Burrowser」を押してください。",
   "signin.orPaste": "または API キーを貼り付け",
   "signin.apiKey": "API キー",
   "signin.apiKey.hint": "ダッシュボードの「API キー」にあります。",

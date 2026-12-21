@@ -758,7 +758,7 @@
   "signin.lead.manual": "Sua conta libera o motor do navegador. Seus perfis, logins e histórico ficam neste computador.",
   "signin.createAccount": "Criar conta",
   "signin.haveAccount": "Já tenho uma conta",
-  "signin.dashboardHint": "No seu painel, Abrir o Burrowser faz seu login aqui com um clique.",
+  "signin.dashboardHint": "Depois de fazer login no site, confirme aqui. Se nada aparecer, clique em Open Burrowser no seu painel.",
   "signin.orPaste": "ou cole sua chave de API",
   "signin.apiKey": "Chave de API",
   "signin.apiKey.hint": "Encontre-a no seu painel, em Chave de API.",
