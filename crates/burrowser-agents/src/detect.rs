@@ -954,7 +954,8 @@ mod tests {
         let fs = FakeFs::default().dir("/Users/me/.hermes");
         let h = detect(&mac_env(), &fs).into_iter().find(|a| a.id == AgentId::Hermes).unwrap();
         assert!(!h.installed);
-        assert_eq!(h.evidence, vec!["/Users/me/.hermes".to_string()]);
+        // joined with the separator of the computer that runs the test
+        assert_eq!(h.evidence, vec![Path::new("/Users/me").join(".hermes").display().to_string()]);
     }
 
     #[test]
