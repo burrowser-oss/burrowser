@@ -625,6 +625,7 @@ mod tests {
         assert!(matches!(plan_for(&FakeFs::default(), AgentId::Codex), Err(AgentError::NotInstalled(_))));
     }
 
+    #[cfg(unix)]
     fn file_entry(fs: &FakeFs, id: AgentId, at: &str) -> Value {
         let p = plan_for(fs, id).unwrap();
         let ConnectStep::File { path, after, .. } = &p.steps[0] else { panic!() };
