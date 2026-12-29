@@ -66,6 +66,8 @@ pub enum CoreError {
     /// table, or a kernel without the mobile patches for an Android phone. Shown as is.
     #[error("{0}")]
     DeviceUnavailable(String),
+    #[error("{0}")]
+    Sync(#[from] crate::engine::cloud::SyncProblem),
     #[error("HTTP error: {0}")]
     Http(String),
     #[error("{0}")]
@@ -96,6 +98,7 @@ impl Clone for CoreError {
             Handoff(m) => Handoff(m.clone()),
             Io(e) => Io(std::io::Error::new(e.kind(), e.to_string())),
             Json(e) => Json(<serde_json::Error as serde::de::Error>::custom(e.to_string())),
+            Sync(p) => Sync(p.clone()),
             InvalidInput(m) => InvalidInput(m.clone()),
             Unsupported(m) => Unsupported(m.clone()),
             WindowBusy(m) => WindowBusy(m.clone()),

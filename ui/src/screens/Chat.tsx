@@ -280,7 +280,7 @@ export function Chat({ onGoAgents }: { onGoAgents: () => void }) {
             >
               <AgentGlyph agent={a} />
               <span className="grow">{a.name}</span>
-              {a.chat !== 'ready' && <span className="muted" style={{ fontSize: 12 }}>{t('chat.comingSoon')}</span>}
+              {a.chat !== 'ready' && <span className="muted" style={{ fontSize: 12 }}>{t('chat.ownApp')}</span>}
             </button>
           ))}
           <div className="pop__sep" />

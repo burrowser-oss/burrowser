@@ -134,7 +134,7 @@ async fn password_never_leaves_keychain() {
     let kernel = {
         use std::os::unix::fs::PermissionsExt;
         let k = tmp.path().join("kernel.sh");
-        std::fs::write(&k, format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\necho \"launch args: $*\" >&2\nexit 1\n", args_file.display())).unwrap();
+        std::fs::write(&k, format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\necho \"$* (launch args)\" >&2\nexit 1\n", args_file.display())).unwrap();
         std::fs::set_permissions(&k, std::fs::Permissions::from_mode(0o755)).unwrap();
         k
     };

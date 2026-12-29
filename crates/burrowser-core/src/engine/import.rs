@@ -12,19 +12,22 @@ use crate::engine::persona_v2::{
     generate_persona, normalize_kernel_version, with_kernel_version, CapturedFacts, DesktopOs, DeviceType, Hardware, PersonaInit,
     PersonaV2, ThreadEntropy,
 };
-use crate::engine::profiles::{normalize_groups, normalize_proxy, MAX_NAME};
+use crate::engine::persona::StoredPersona;
+use crate::engine::profiles::{normalize_groups, normalize_proxy, validate_start_url, MAX_NAME};
 use crate::error::{CoreError, Result};
 use crate::types::{Device, ProfileInit, ProxyConfig, ProxyScheme};
 
 pub const FORMAT_ID: &str = "fp-launcher-profile";
 pub const MANIFEST_ENTRY: &str = "manifest.json";
 pub const PASSKEYS_ENTRY: &str = "passkeys.json";
+/// Burrowser's own section of the manifest (see `engine::export`).
+pub(crate) const BURROWSER_SECTION: &str = "burrowser";
 /// Newest manifest version this code reads.
 const MAX_VERSION: u64 = 2;
 const DEFAULT_NAME: &str = "Imported profile";
 /// Most bytes an import may unpack.
 pub const MAX_UNPACKED: u64 = 4 * 1024 * 1024 * 1024;
-const USER_DATA_PREFIX: &str = "user-data/";
+pub(crate) const USER_DATA_PREFIX: &str = "user-data/";
 
 /// What a manifest turns into: the settings for a new profile, its fingerprint, and notes about
 /// anything in the file that Burrowser has no setting for.
@@ -32,7 +35,34 @@ const USER_DATA_PREFIX: &str = "user-data/";
 pub struct ImportedProfile {
     pub init: ProfileInit,
     pub persona: PersonaV2,
+    /// The exact persona, when Burrowser wrote the file. Takes the place of `persona`.
+    pub exact: Option<StoredPersona>,
     pub warnings: Vec<String>,
+}
+
+impl ImportedProfile {
+    /// The persona to store.
+    pub fn stored_persona(&self) -> StoredPersona {
+        self.exact.clone().unwrap_or_else(|| StoredPersona::V2(Box::new(self.persona.clone())))
+    }
+}
+
+/// What Burrowser adds to a file it writes. Parts it cannot read are left out, and the shared
+/// fields are used instead.
+#[derive(Default)]
+struct OwnSection {
+    device: Option<Device>,
+    start_url: Option<String>,
+    persona: Option<StoredPersona>,
+}
+
+fn own_section(root: &Value) -> OwnSection {
+    let Some(s) = root.get(BURROWSER_SECTION) else { return OwnSection::default() };
+    OwnSection {
+        device: s.get("device").and_then(|d| serde_json::from_value(d.clone()).ok()),
+        start_url: s.get("start_url").and_then(Value::as_str).and_then(|u| validate_start_url(u).ok()),
+        persona: s.get("persona").and_then(|p| StoredPersona::parse(&p.to_string(), Path::new(MANIFEST_ENTRY)).ok()),
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -177,8 +207,8 @@ pub fn parse_manifest(bytes: &[u8], kernel_version: &str) -> Result<ImportedProf
     if profile.canvas_noise.is_some() {
         warnings.push("the canvas noise setting is not imported; Burrowser has no such setting".to_string());
     }
-    if profile.webauthn_capture.as_ref().and_then(Value::as_bool) == Some(true) {
-        warnings.push("the passkey capture setting is not imported; Burrowser has no such setting".to_string());
+    if profile.webauthn_capture.as_ref().and_then(Value::as_bool) == Some(false) {
+        warnings.push("the profile did not keep passkeys; Burrowser keeps new passkeys in the profile".to_string());
     }
     if profile.kernel_version.is_some() {
         warnings.push("the kernel version of the profile file is ignored; this computer's kernel is used".to_string());
@@ -202,7 +232,9 @@ pub fn parse_manifest(bytes: &[u8], kernel_version: &str) -> Result<ImportedProf
     let name = if name.is_empty() { DEFAULT_NAME.to_string() } else { name.chars().take(MAX_NAME).collect::<String>() };
     let groups = groups_from(&root, &mut warnings);
 
-    Ok(ImportedProfile { init: ProfileInit { name, device, proxy, start_url: None, groups }, persona, warnings })
+    let own = own_section(&root);
+    let device = own.device.unwrap_or(device);
+    Ok(ImportedProfile { init: ProfileInit { name, device, proxy, start_url: own.start_url, groups }, persona, exact: own.persona, warnings })
 }
 
 fn not_json() -> CoreError {

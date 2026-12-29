@@ -276,3 +276,33 @@ async fn mac_persona_refused_off_mac() {
     assert!(matches!(r, Err(CoreError::DeviceUnavailable(_))), "{r:?}");
     assert!(entries(&tmp.path().join("profiles")).is_empty());
 }
+
+fn work_with_cookies(p: &Profiles, s: &dyn SecretStore) -> (String, PathBuf) {
+    let id = p.create_with(burrowser_core::ProfileInit::from("Work"), s).unwrap().id;
+    let cookies = p.user_data_dir(&id).join("Default/Cookies");
+    std::fs::create_dir_all(cookies.parent().unwrap()).unwrap();
+    std::fs::write(&cookies, b"mine").unwrap();
+    (id, cookies)
+}
+
+/// Replacing a profile that fails half way puts the old browser data back.
+#[test]
+fn a_replacement_that_fails_after_the_old_data_moved_restores_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = Profiles::new(tmp.path().join("profiles"));
+    let s = MemorySecretStore::default();
+    let (id, cookies) = work_with_cookies(&p, &s);
+    std::fs::write(p.passkeys_path(&id), b"[1]").unwrap();
+    // The last step, the fingerprint, cannot be put in place: a directory is in the way.
+    std::fs::create_dir_all(p.persona_path(&id).join("in-the-way")).unwrap();
+    let imp = parse_manifest(&serde_json::to_vec(&manifest("windows", None)).unwrap(), "155").unwrap();
+    let r = p.replace_with(&id, imp.init, &s, &StoredPersona::V2(Box::new(imp.persona)), |dir| {
+        std::fs::create_dir_all(dir.join("user-data/Default"))?;
+        std::fs::write(dir.join("user-data/Default/Cookies"), b"theirs")?;
+        Ok(std::fs::write(dir.join("passkeys.json"), b"[]")?)
+    });
+    assert!(r.is_err());
+    assert_eq!(std::fs::read(&cookies).unwrap(), b"mine");
+    assert_eq!(std::fs::read(p.passkeys_path(&id)).unwrap(), b"[1]");
+    assert_eq!(p.get(&id).unwrap().name, "Work");
+}

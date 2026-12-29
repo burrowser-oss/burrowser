@@ -54,8 +54,8 @@ pub struct LaunchSpec {
     pub proxy_server: Option<String>,
     /// First page; about:blank when None.
     pub start_url: Option<String>,
-    /// The profile's `passkeys.json`, passed as `--fp-webauthn-store` when the profile has one
-    /// (an imported profile carries its passkeys in that file).
+    /// The profile's `passkeys.json`, passed as `--fp-webauthn-store`. The switch turns the
+    /// engine's passkey support on, so it is set even while the file does not exist yet.
     pub webauthn_store: Option<PathBuf>,
 }
 

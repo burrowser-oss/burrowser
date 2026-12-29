@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import type { Api, LiveMessage } from './types'
 
 export function tauriApi(): Api {
@@ -15,8 +15,18 @@ export function tauriApi(): Api {
     identities: () => invoke('identities_list'),
     createIdentity: (profile) => invoke('identities_create', { profile }),
     identitiesImport: (paths) => invoke('identities_import', { paths }),
+    identityExport: (id, path) => invoke('identity_export', { id, path }),
+    pickSavePath: (name) => save({ defaultPath: name, filters: [{ name: 'Profile', extensions: ['fpprofile'] }] }),
+    syncStatus: (id) => invoke('sync_status', { id }),
+    syncEnable: (id) => invoke('sync_enable', { id }),
+    syncDisable: (id) => invoke('sync_disable', { id }),
+    syncNow: (id) => invoke('sync_now', { id }),
+    syncResolve: (id, keep) => invoke('sync_resolve', { id, keep }),
+    cloudProfiles: () => invoke('cloud_profiles'),
+    cloudAdd: (syncId) => invoke('cloud_add', { syncId }),
+    cloudRemove: (syncId) => invoke('cloud_remove', { syncId }),
     renameIdentity: (id, name) => invoke('identities_rename', { id, name }),
-    deleteIdentity: (id) => invoke('identities_delete', { id }),
+    deleteIdentity: (id, cloudCopy) => invoke('identities_delete', { id, cloudCopy }),
     detectAgents: () => invoke('agents_detect'),
     planConnect: (id) => invoke('agents_plan', { id }),
     revealPlan: (planId) => invoke('agents_plan_reveal', { planId }),

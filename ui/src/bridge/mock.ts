@@ -19,6 +19,7 @@ import type {
   BrowserView,
   ChatEvent,
   ChatScope,
+  CloudProfile,
   ConnectPlan,
   Device,
   Events,
@@ -37,6 +38,7 @@ import type {
   ProjectView,
   ProxyView,
   RunRecord,
+  SyncStatus,
   TaskInput,
   TaskStatus,
   TaskView,
@@ -107,6 +109,8 @@ const TOKEN = '3f9a6c1e8b0d4f2a9c7e5b3d1f0a8c6e4b2d0f9e7c5a3b1d9f8e6c4a2b0d1c21e
 const MIN = 60_000
 
 type Scenario =
+  // the first profile changed here and on another computer
+  | 'sync-conflict'
   // the second project's folder is gone from disk
   | 'project-missing'
   // a conversation where Claude Code asks to run a command outside its project
@@ -177,6 +181,7 @@ type Scenario =
 
 export const SCENARIOS: Scenario[] = [
   'signed-out',
+  'sync-conflict',
   'settings-signed-out',
   'signin',
   'signin-error',
@@ -267,7 +272,7 @@ function agents(none = false): AgentInfo[] {
     evidence: [],
     connected: false,
     connectable: true,
-    chat: 'soon',
+    chat: 'external',
     docsUrl: 'https://burrowser.com/docs/mcp',
     ...extra,
   })
@@ -276,11 +281,11 @@ function agents(none = false): AgentInfo[] {
       base('claude', 'Claude Code', { chat: 'ready', installCommand: 'curl -fsSL https://claude.ai/install.sh | bash', docsUrl: 'https://code.claude.com/docs/en/setup' }),
       base('codex', 'Codex', { chat: 'ready', installCommand: 'npm i -g @openai/codex' }),
       base('opencode', 'OpenCode', { chat: 'ready' }),
-      base('gemini', 'Gemini CLI'),
+      base('gemini', 'Gemini CLI', { chat: 'ready' }),
       base('cursor', 'Cursor'),
       base('openclaw', 'OpenClaw'),
       base('hermes', 'Hermes', { chat: 'ready' }),
-      base('claude-desktop', 'Claude Desktop', { connectable: false }),
+      base('claude-desktop', 'Claude Desktop'),
     ]
   return [
     base('claude', 'Claude Code', {
@@ -317,13 +322,15 @@ function agents(none = false): AgentInfo[] {
         'Hermes keeps its own file, terminal and web tools in these chats; Burrowser declines anything that asks permission. Hermes stops waiting on a browser action after 5 minutes.',
     }),
     base('cursor', 'Cursor', { evidence: ['/Users/you/.cursor'], note: 'Expected to work. Not verified with Cursor yet.' }),
-    base('gemini', 'Gemini CLI'),
+    base('gemini', 'Gemini CLI', { chat: 'ready' }),
     base('openclaw', 'OpenClaw', { chat: 'ready' }),
+    base('copilot', 'GitHub Copilot', { chat: 'ready' }),
+    base('grok', 'Grok Build', { chat: 'ready' }),
+    base('qwen', 'Qwen Code', { chat: 'ready' }),
     base('claude-desktop', 'Claude Desktop', {
       installed: true,
-      connectable: false,
       evidence: ['/Applications/Claude.app'],
-      note: 'Claude Desktop needs the Burrowser bridge to reach this computer. Coming soon.',
+      note: 'After connecting, quit and reopen Claude Desktop.',
     }),
   ]
 }
@@ -830,6 +837,20 @@ export function mockApi(): Api & { mock: MockControl } {
     kernelDownload: download,
     approvals,
   })
+  let cloud: CloudProfile[] = [{ syncId: 'c-archive', name: 'Client archive', size: 18_400_000, uploadedAt: new Date(Date.now() - 26 * 3600_000).toISOString() }]
+  const syncs = new Map<string, SyncStatus>()
+  if (scenario === 'sync-conflict' && ids[0]) {
+    syncs.set(ids[0].id, { state: 'conflict', syncedAt: Date.now() - 3 * 3600_000 })
+    ids = ids.map((i, n) => (n === 0 ? { ...i, sync: 'conflict' } : i))
+  }
+  const setSync = async (id: string, s: SyncStatus): Promise<SyncStatus> => {
+    await wait(500)
+    syncs.set(id, s)
+    ids = ids.map((i) => (i.id === id ? { ...i, sync: s.state } : i))
+    push()
+    emit('bw://sync', { id })
+    return s
+  }
   const push = () => {
     syncIds()
     emit('bw://state', snap())
@@ -1055,15 +1076,40 @@ export function mockApi(): Api & { mock: MockControl } {
       if (imported.length) push()
       return { imported, failed, identities: ids }
     },
+    identityExport: async () => {
+      await wait(400)
+    },
+    pickSavePath: async (name) => `~/Desktop/${name}`,
+    syncStatus: async (id) => syncs.get(id) ?? { state: 'off' },
+    syncEnable: (id) => setSync(id, { state: 'synced', syncedAt: Date.now() }),
+    syncDisable: (id) => setSync(id, { state: 'off' }),
+    syncNow: (id) => setSync(id, { state: 'synced', syncedAt: Date.now() }),
+    syncResolve: (id) => setSync(id, { state: 'synced', syncedAt: Date.now() }),
+    cloudProfiles: async () => cloud,
+    cloudAdd: async (syncId) => {
+      await wait(500)
+      const p = cloud.find((c) => c.syncId === syncId)
+      if (!p) return fail('sync', 'This profile is no longer in the cloud.')
+      const id = `i-${syncId}`
+      cloud = cloud.map((c) => (c === p ? { ...c, localId: id } : c))
+      syncs.set(id, { state: 'synced', syncedAt: Date.now() })
+      ids = [...ids, { id, name: p.name, groups: [], createdAt: Date.now(), tone: (ids.length % 3) as 0 | 1 | 2, status: 'idle', sync: 'synced' }]
+      push()
+      return ids
+    },
+    cloudRemove: async (syncId) => {
+      cloud = cloud.filter((c) => c.syncId !== syncId)
+    },
     renameIdentity: async (id, name) => {
       ids = ids.map((i) => (i.id === id ? { ...i, name: name.trim() } : i))
       push()
       return ids
     },
-    deleteIdentity: async (id) => {
+    deleteIdentity: async (id, cloudCopy) => {
       const target = ids.find((i) => i.id === id)
       if (target?.sessionId || browsers.some((b) => b.identityId === id)) return fail('core', `${target?.name ?? "This profile"} has a browser open. Close it before deleting the profile.`)
       ids = ids.filter((i) => i.id !== id)
+      cloud = cloudCopy ? cloud.filter((c) => c.localId !== id) : cloud.map((c) => (c.localId === id ? { ...c, localId: undefined } : c))
       push()
       return ids
     },

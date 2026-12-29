@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::engine::persona::StoredPersona;
+use crate::engine::persona::{host_persona, HostOs, StoredPersona};
 use crate::error::{CoreError, Result};
 use crate::secrets::SecretStore;
 use crate::types::{Device, IdentityInfo, ProfileInit, ProxyConfig, ProxyScheme};
@@ -280,9 +280,26 @@ impl Profiles {
         self.dir(id).join("fp-config.json")
     }
 
+    /// The profile's passkeys. The engine creates the file with the first one.
+    pub fn passkeys_path(&self, id: &str) -> PathBuf {
+        self.dir(id).join(crate::engine::import::PASSKEYS_ENTRY)
+    }
+
     /// The last known exit (see `engine::geo::CachedExit`).
     pub fn exit_cache_path(&self, id: &str) -> PathBuf {
         self.dir(id).join("exit-geo.json")
+    }
+
+    /// The profile's persona; one made by name only (an agent's) and not opened yet gets this
+    /// computer's here.
+    pub fn persona_or_host(&self, id: &str, chrome_major: u32) -> Result<StoredPersona> {
+        let path = self.persona_path(id);
+        if let Some(p) = StoredPersona::read(&path)? {
+            return Ok(p);
+        }
+        let p = StoredPersona::V2(Box::new(host_persona(HostOs::current(), chrome_major)));
+        p.write(&path)?;
+        Ok(p)
     }
 
     fn read_meta(&self, id: &str) -> Result<Meta> {
@@ -445,6 +462,67 @@ impl Profiles {
                 let _ = secrets.delete(&key);
             }
         })
+    }
+
+    /// Replaces an existing profile's name, groups, proxy, start page, fingerprint, browser data
+    /// and passkeys with an imported one's. Everything is unpacked aside first, so a damaged file
+    /// changes nothing. The caller makes sure the profile is not running. Blocking.
+    pub fn replace_with(
+        &self,
+        id: &str,
+        init: ProfileInit,
+        secrets: &dyn SecretStore,
+        persona: &StoredPersona,
+        fill: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<()> {
+        self.read_meta(id)?;
+        let (name, proxy, start_url, groups) = checked_init(&init)?;
+        // The name makes `sweep_clear_leftovers` remove it after a crash.
+        let aside = self.dir(id).join(format!("user-data.clearing-incoming-{}", now_ms()));
+        let swapped = std::fs::create_dir(&aside)
+            .map_err(CoreError::from)
+            .and_then(|_| fill(&aside))
+            .and_then(|_| self.swap_in(id, &aside, persona));
+        let _ = std::fs::remove_dir_all(&aside);
+        swapped?;
+        self.set_proxy(id, proxy, secrets)?;
+        self.update(id, |m| {
+            m.name = name;
+            m.start_url = start_url;
+            m.groups = groups;
+            m.device = init.device;
+            Ok(())
+        })
+    }
+
+    /// Puts the browser data and passkeys unpacked in `new` in place, then the persona. When a
+    /// step fails, what was there before is put back.
+    fn swap_in(&self, id: &str, new: &Path, persona: &StoredPersona) -> Result<()> {
+        let parts = [("user-data", self.user_data_dir(id)), (crate::engine::import::PASSKEYS_ENTRY, self.passkeys_path(id))];
+        let old = new.join("replaced");
+        std::fs::create_dir(&old)?;
+        let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+        let mut step = |from: PathBuf, to: PathBuf| -> std::io::Result<()> {
+            if from.exists() {
+                std::fs::rename(&from, &to)?;
+                moved.push((from, to));
+            }
+            Ok(())
+        };
+        let mut swap = || -> std::io::Result<()> {
+            for (name, live) in &parts {
+                step(live.clone(), old.join(name))?;
+                step(new.join(name), live.clone())?;
+            }
+            Ok(())
+        };
+        let r = swap().map_err(CoreError::from).and_then(|_| persona.write(&self.persona_path(id)));
+        if r.is_err() {
+            for (from, to) in moved.iter().rev() {
+                let _ = std::fs::rename(to, from);
+            }
+        }
+        r
     }
 
     /// Makes an empty directory with a fresh id from the name ("work", "work-2", ...).

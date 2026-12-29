@@ -32,6 +32,8 @@ pub struct IdentityView {
     pub agent: Option<String>,
     /// Its browser is running (the sidebar shows a live dot).
     pub running: bool,
+    /// Cloud sync, "off" when the profile does not sync. Filled in by `Shell::identities`.
+    pub sync: crate::core_api::SyncState,
 }
 
 pub struct Inputs<'a> {
@@ -80,6 +82,7 @@ pub fn identity_views(i: Inputs<'_>) -> Vec<IdentityView> {
                 session_id: session.map(|s| s.id.clone()),
                 agent: i.agents.iter().find(|(k, _)| key(k) == key(&id.name)).map(|(_, v)| v.clone()),
                 running: session.is_some(),
+                sync: crate::core_api::SyncState::Off,
             }
         })
         .collect();

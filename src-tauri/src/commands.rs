@@ -10,7 +10,7 @@ use crate::task_runner::TaskRunner;
 use crate::tasks::{RunOutcome, RunRecord, RunTrigger, Task, MAX_RUNS_KEPT};
 use crate::shell::{AppSnapshot, CmdError, Shell};
 use crate::browsers::{detail_view, jpeg_data_url, resolve_proxy_reading, IdentityDetailView, NewProfileInput, ProxyInput};
-use crate::core_api::{Device, KernelStatus, ProxyTestResult};
+use crate::core_api::{CloudProfile, Device, KernelStatus, ProxyTestResult, SyncChoice, SyncStatus};
 use crate::kernel_ui::{self, KernelCatalogView};
 use crate::state::{BrowserView, IdentityView};
 use burrowser_agents::detect::{detect, version_of, HostEnv, RealProbe};
@@ -154,6 +154,59 @@ pub async fn identities_import(shell: S<'_>, paths: Vec<String>) -> Res<ImportRe
 }
 
 #[tauri::command]
+pub async fn identity_export(shell: S<'_>, id: String, path: String) -> Res<()> {
+    Ok(shell.core.export_identity(&id, Path::new(&path)).await?)
+}
+
+#[tauri::command]
+pub fn sync_status(shell: S<'_>, id: String) -> SyncStatus {
+    shell.core.sync_status(&id)
+}
+
+#[tauri::command]
+pub async fn sync_enable(shell: S<'_>, id: String) -> Res<SyncStatus> {
+    shell.core.sync_enable(&id).await?;
+    Ok(shell.core.sync_status(&id))
+}
+
+#[tauri::command]
+pub async fn sync_disable(shell: S<'_>, id: String) -> Res<SyncStatus> {
+    shell.core.sync_disable(&id).await?;
+    Ok(shell.core.sync_status(&id))
+}
+
+#[tauri::command]
+pub async fn sync_now(shell: S<'_>, id: String) -> Res<SyncStatus> {
+    shell.core.sync_now(&id).await?;
+    Ok(shell.core.sync_status(&id))
+}
+
+/// Ends a conflict: the chosen copy replaces the other one.
+#[tauri::command]
+pub async fn sync_resolve(shell: S<'_>, id: String, keep: SyncChoice) -> Res<SyncStatus> {
+    shell.core.sync_resolve(&id, keep).await?;
+    Ok(shell.core.sync_status(&id))
+}
+
+#[tauri::command]
+pub async fn cloud_profiles(shell: S<'_>) -> Res<Vec<CloudProfile>> {
+    Ok(shell.core.cloud_profiles().await?)
+}
+
+/// Puts a profile synced from another computer on this one.
+#[tauri::command]
+pub async fn cloud_add(shell: S<'_>, sync_id: String) -> Res<Vec<IdentityView>> {
+    shell.core.cloud_add(&sync_id).await?;
+    shell.broadcast();
+    shell.identities()
+}
+
+#[tauri::command]
+pub async fn cloud_remove(shell: S<'_>, sync_id: String) -> Res<()> {
+    Ok(shell.core.cloud_remove(&sync_id).await?)
+}
+
+#[tauri::command]
 pub fn identities_rename(shell: S<'_>, id: String, name: String) -> Res<Vec<IdentityView>> {
     shell.core.rename_identity(&id, &name)?;
     shell.broadcast();
@@ -162,8 +215,12 @@ pub fn identities_rename(shell: S<'_>, id: String, name: String) -> Res<Vec<Iden
 
 /// Async so the keychain calls that follow a delete never run on the main thread.
 #[tauri::command]
-pub async fn identities_delete(shell: S<'_>, id: String) -> Res<Vec<IdentityView>> {
-    shell.core.delete_identity(&id)?;
+pub async fn identities_delete(shell: S<'_>, id: String, cloud_copy: bool) -> Res<Vec<IdentityView>> {
+    if cloud_copy {
+        shell.core.delete_identity_and_cloud_copy(&id).await?;
+    } else {
+        shell.core.delete_identity(&id)?;
+    }
     let gone = id.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || crate::secrets::forget_identity(&crate::secrets::KeychainSecrets, &gone)).await;
     shell.broadcast();

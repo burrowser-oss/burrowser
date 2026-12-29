@@ -14,11 +14,12 @@ pub struct PageSnapshot {
     pub has_card_field: bool,
 }
 
-const CAPTCHA_FRAME_MARKERS: [&str; 4] = [
+const CAPTCHA_FRAME_MARKERS: [&str; 5] = [
     "challenges.cloudflare.com",
     "google.com/recaptcha",
     "hcaptcha.com",
     "arkoselabs.com",
+    "captcha-delivery.com",
 ];
 
 fn path_of(url: &str) -> String {

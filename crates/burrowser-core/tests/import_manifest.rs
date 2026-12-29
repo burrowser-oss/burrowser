@@ -221,3 +221,14 @@ fn unknown_settings_become_warnings() {
     let plain = parse_manifest(&bytes(&manifest_with(desktop_persona())), "155").unwrap();
     assert!(plain.warnings.is_empty());
 }
+
+/// Burrowser always keeps passkeys in the profile, so only a file that turned that off differs.
+#[test]
+fn only_a_profile_that_did_not_keep_passkeys_gets_a_passkey_warning() {
+    let mut m = manifest_with(desktop_persona());
+    m["profile"]["webauthn_capture"] = json!(true);
+    assert!(parse_manifest(&bytes(&m), "155").unwrap().warnings.is_empty());
+    m["profile"]["webauthn_capture"] = json!(false);
+    let w = parse_manifest(&bytes(&m), "155").unwrap().warnings;
+    assert!(w.len() == 1 && w[0].contains("passkeys"), "{w:?}");
+}

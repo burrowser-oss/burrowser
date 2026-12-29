@@ -85,6 +85,12 @@ export function describeTool(name: string, input: Record<string, unknown>, t: T 
       const value = isSensitiveFill(input) ? MASK : `"${str(input.value)}"`
       return phrase(t, 'tool.fill.line', { value, field }, field, 'type')
     }
+    case 'list_recipes':
+      return phrase(t, 'tool.listRecipes.line', {}, '', 'reader')
+    case 'run_recipe': {
+      const recipe = str(input.recipe)
+      return phrase(t, 'tool.runRecipe.line', { recipe }, recipe, 'reader')
+    }
     case 'screenshot':
       return phrase(t, 'tool.screenshot.line', {}, '', 'camera')
     case 'request_human': {

@@ -842,6 +842,35 @@ impl CdpPage {
         out
     }
 
+    async fn navigate(&self, url: &str, ready: &[&str]) -> Result<()> {
+        let r = self.page.send("Page.navigate", json!({ "url": url })).await?;
+        if let Some(e) = r.get("errorText").and_then(Value::as_str).filter(|e| !e.is_empty()) {
+            return Err(CoreError::Page(format!("navigation to {url} failed: {e}")));
+        }
+        // No loaderId: same-document navigation, nothing to load.
+        if r.get("loaderId").and_then(Value::as_str).is_some() {
+            self.wait_until(ready, NAVIGATION_TIMEOUT).await?;
+        }
+        let _ = self.target_info().await;
+        Ok(())
+    }
+
+    /// Waits until `document.readyState` is one of `ready`.
+    async fn wait_until(&self, ready: &[&str], timeout: Duration) -> Result<()> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if let Ok(v) = self.eval("document.readyState").await {
+                if v.as_str().is_some_and(|s| ready.contains(&s)) {
+                    return Ok(());
+                }
+            }
+            if Instant::now() >= deadline {
+                return Err(CoreError::Timeout(format!("page load after {} ms", timeout.as_millis())));
+            }
+            tokio::time::sleep(RETRY_EVERY).await;
+        }
+    }
+
     async fn target_info(&self) -> Result<(String, String)> {
         let r = self.browser.send("Target.getTargetInfo", json!({ "targetId": self.target_id })).await?;
         let url = r.pointer("/targetInfo/url").and_then(Value::as_str).unwrap_or("").to_string();
@@ -865,16 +894,11 @@ impl McpPage for CdpPage {
     }
 
     async fn goto(&self, url: &str) -> Result<()> {
-        let r = self.page.send("Page.navigate", json!({ "url": url })).await?;
-        if let Some(e) = r.get("errorText").and_then(Value::as_str).filter(|e| !e.is_empty()) {
-            return Err(CoreError::Page(format!("navigation to {url} failed: {e}")));
-        }
-        // No loaderId: same-document navigation, nothing to load.
-        if r.get("loaderId").and_then(Value::as_str).is_some() {
-            self.wait_for_load(NAVIGATION_TIMEOUT).await?;
-        }
-        let _ = self.target_info().await;
-        Ok(())
+        self.navigate(url, &["complete"]).await
+    }
+
+    async fn goto_document(&self, url: &str) -> Result<()> {
+        self.navigate(url, &["interactive", "complete"]).await
     }
 
     async fn action_labels(&self, selector: &str) -> Result<Vec<String>> {
@@ -930,18 +954,11 @@ impl McpPage for CdpPage {
     }
 
     async fn wait_for_load(&self, timeout: Duration) -> Result<()> {
-        let deadline = Instant::now() + timeout;
-        loop {
-            if let Ok(v) = self.eval("document.readyState").await {
-                if v.as_str() == Some("complete") {
-                    return Ok(());
-                }
-            }
-            if Instant::now() >= deadline {
-                return Err(CoreError::Timeout(format!("page load after {} ms", timeout.as_millis())));
-            }
-            tokio::time::sleep(RETRY_EVERY).await;
-        }
+        self.wait_until(&["complete"], timeout).await
+    }
+
+    async fn run_script(&self, script: &str) -> Result<Value> {
+        self.eval(script).await
     }
 
     async fn snapshot(&self) -> Result<PageSnapshot> {

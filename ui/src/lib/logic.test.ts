@@ -39,6 +39,11 @@ describe('describeTool', () => {
     })
   })
 
+  it('names the recipe tools', () => {
+    expect(describeTool('mcp__burrowser__list_recipes', {}).line).toBe('Look up site recipes')
+    expect(describeTool('mcp__burrowser__run_recipe', { recipe: 'github/repo' })).toMatchObject({ line: 'Run the recipe github/repo', target: 'github/repo' })
+  })
+
   it('falls back to the raw name for other tools', () => {
     expect(describeTool('WebSearch', { query: 'burrows' })).toMatchObject({ line: 'WebSearch burrows', target: 'burrows', icon: 'tool' })
     expect(describeTool('WebSearch', {}).line).toBe('WebSearch')

@@ -134,7 +134,7 @@ fn launch_args_carry_the_proxy_and_end_with_the_start_url() {
 }
 
 #[test]
-fn launch_args_carry_the_passkey_store_only_when_the_profile_has_one() {
+fn launch_args_carry_the_passkey_store() {
     let spec = LaunchSpec {
         kernel: "/k/Chromium".into(),
         user_data_dir: "/p/a/user-data".into(),

@@ -7,6 +7,7 @@ use crate::shell::{CmdError, Shell, EV_CHAT};
 use crate::state::RunInfo;
 use burrowser_agents::detect::{find_bin, HostEnv, RealProbe};
 use burrowser_agents::codex::CodexAdapter;
+use burrowser_agents::acp::AcpAdapter;
 use burrowser_agents::hermes::HermesAdapter;
 use burrowser_agents::openclaw::OpenClawAdapter;
 use burrowser_agents::opencode::OpenCodeAdapter;
@@ -125,7 +126,7 @@ pub fn busy(shell: &Shell) -> bool {
 /// The checks `start` makes before it touches anything else.
 fn precheck(agent: AgentId, prompt: &str) -> Result<&'static [&'static str], CmdError> {
     let Some(bins) = chat_bins(agent) else {
-        return Err(CmdError::new("unsupported", crate::i18n::tr("err.chat.comingSoon", &[("agent", agent.name())])));
+        return Err(CmdError::new("unsupported", crate::i18n::tr("err.chat.ownApp", &[("agent", agent.name())])));
     };
     if prompt.trim().is_empty() {
         return Err(CmdError::new("invalid_params", crate::i18n::tr("err.chat.noPrompt", &[])));
@@ -395,7 +396,11 @@ fn chat_bins(agent: AgentId) -> Option<&'static [&'static str]> {
         AgentId::OpenCode => Some(&["opencode"]),
         AgentId::OpenClaw => Some(&["openclaw"]),
         AgentId::Hermes => Some(&["hermes"]),
-        AgentId::Gemini | AgentId::Cursor | AgentId::ClaudeDesktop => None,
+        AgentId::Gemini => Some(&["gemini"]),
+        AgentId::Copilot => Some(&["copilot"]),
+        AgentId::Grok => Some(&["grok"]),
+        AgentId::Qwen => Some(&["qwen"]),
+        AgentId::Cursor | AgentId::ClaudeDesktop | AgentId::Windsurf | AgentId::Cline | AgentId::Kiro => None,
     }
 }
 
@@ -408,7 +413,7 @@ fn agent_cwd(agent: AgentId, data_dir: &Path, project: &Path) -> PathBuf {
         AgentId::OpenCode => ws.join("opencode"),
         AgentId::OpenClaw => ws.join("openclaw"),
         AgentId::Hermes => ws.join("hermes"),
-        other => ws.join(other.name().to_lowercase()),
+        other => ws.join(other.name().to_lowercase().replace(' ', "-")),
     }
 }
 
@@ -416,7 +421,13 @@ fn agent_cwd(agent: AgentId, data_dir: &Path, project: &Path) -> PathBuf {
 fn project_notice(lang: &str, agent: AgentId) -> Option<ChatEvent> {
     let text = match agent {
         AgentId::Codex => tr_in(lang, "chatNotice.codexReadOnly", &[]),
-        AgentId::OpenCode | AgentId::OpenClaw | AgentId::Hermes => {
+        AgentId::OpenCode
+        | AgentId::OpenClaw
+        | AgentId::Hermes
+        | AgentId::Gemini
+        | AgentId::Copilot
+        | AgentId::Grok
+        | AgentId::Qwen => {
             tr_in(lang, "chatNotice.privateFolder", &[("agent", agent.name())])
         }
         _ => return None,
@@ -495,6 +506,10 @@ fn real_adapter(agent: AgentId, bin: PathBuf, data_dir: &Path, project: &Path) -
         AgentId::OpenCode => Box::new(OpenCodeAdapter { bin, cwd }),
         AgentId::OpenClaw => Box::new(OpenClawAdapter { bin, cwd }),
         AgentId::Hermes => Box::new(HermesAdapter { bin, cwd }),
+        AgentId::Gemini | AgentId::Copilot | AgentId::Grok | AgentId::Qwen => {
+            let tools = burrowser_core::mcp::TOOL_NAMES.iter().map(|t| t.to_string()).collect();
+            Box::new(AcpAdapter { agent, bin, cwd, tools })
+        }
         _ => {
             let home = dirs::home_dir();
             let deny_read = claude_deny_read(data_dir, &crate::real_core::profiles_dir(), home.as_deref());
@@ -787,8 +802,15 @@ mod tests {
     fn a_start_that_fails_validation_never_reaches_the_observer() {
         // `start` runs this check before it touches the shell, a token or the observer
         assert_eq!(precheck(AgentId::Claude, "  ").unwrap_err().code, "invalid_params");
-        assert_eq!(precheck(AgentId::Gemini, "go").unwrap_err().code, "unsupported");
+        assert_eq!(precheck(AgentId::Cursor, "go").unwrap_err().code, "unsupported");
         assert!(precheck(AgentId::Claude, "go").is_ok());
+        for id in [AgentId::Gemini, AgentId::Copilot, AgentId::Grok, AgentId::Qwen] {
+            assert!(precheck(id, "go").is_ok());
+            let (data, project) = (Path::new("/d"), Path::new("/p"));
+            assert!(agent_cwd(id, data, project).starts_with("/d/workspace"));
+            assert!(project_notice("en", id).is_some());
+            assert_eq!(real_adapter(id, "/bin/x".into(), data, project).id(), id);
+        }
     }
 
     #[test]

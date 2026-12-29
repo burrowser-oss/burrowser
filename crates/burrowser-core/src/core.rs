@@ -41,6 +41,8 @@ use crate::types::{
     LogLevel, Notifier, OpenedBy, PersonaSummary, ProfileInit, ProxyConfig, ProxyFailure, ProxySummary, ProxyTestResult, SessionInfo,
 };
 
+mod sync;
+
 pub struct CoreConfig {
     /// A fixed kernel (a development build). Overridden by env `BURROWSER_KERNEL`; when both
     /// are unset, `kernels` picks the kernel for each launch.
@@ -68,6 +70,8 @@ pub struct CoreConfig {
     /// Where browsers save downloads, by the run key of their latest user (see
     /// `downloads`). None: downloads are left to the browser's own settings.
     pub download_dir: Option<DownloadDirFn>,
+    /// The account's cloud, for profiles the person syncs. None: sync is not available.
+    pub sync: Option<Arc<dyn crate::engine::cloud::SyncRemote>>,
 }
 
 impl CoreConfig {
@@ -86,6 +90,7 @@ impl CoreConfig {
             devices: Arc::new(DeviceSources::default()),
             approvals: Arc::new(mcp::DenyAllApprovals),
             download_dir: None,
+            sync: None,
         }
     }
 }
@@ -132,6 +137,16 @@ struct Inner {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     /// Serializes identity lookup and creation (fast, file system only).
     resolve_lock: Mutex<()>,
+    /// Browsers no longer listed in `sessions` whose process may still be writing to the
+    /// profile: session id to identity id.
+    leaving: Mutex<HashMap<String, String>>,
+    /// One lock per profile that syncs (see `sync`).
+    sync_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Serializes read-modify-write of the sync states.
+    sync_writes: Mutex<()>,
+    /// Profiles with a transfer running.
+    syncing: Mutex<std::collections::HashSet<String>>,
+    runtime: tokio::runtime::Handle,
     /// One lock per identity id, held from lookup to a running session (license, launch,
     /// attach) and by delete; different identities open in parallel.
     open_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
@@ -247,6 +262,7 @@ impl Inner {
 
     /// The browser of `s` is gone: let go of its kernel and delete kernels nobody keeps now.
     fn release_kernel(&self, s: &Session) {
+        self.leaving.lock().unwrap().remove(&s.id);
         let lease = s.kernel_lease.lock().unwrap().take();
         if lease.is_some() {
             drop(lease);
@@ -275,7 +291,14 @@ impl Inner {
 
     /// Forgets a session (closed by us, or gone by itself). Returns false if already gone.
     fn forget(&self, id: &str, crashed: bool) -> bool {
-        let removed = self.sessions.lock().unwrap().remove(id);
+        let removed = {
+            let mut sessions = self.sessions.lock().unwrap();
+            let removed = sessions.remove(id);
+            if let Some(s) = &removed {
+                self.leaving.lock().unwrap().insert(id.to_string(), s.identity_id.clone());
+            }
+            removed
+        };
         self.presence.unregister(id);
         if let Some(s) = &removed {
             self.emit(CoreEvent::SessionClosed {
@@ -286,6 +309,12 @@ impl Inner {
             });
         }
         removed.is_some()
+    }
+
+    /// The profile's browser is open, or its process has not finished exiting.
+    fn running(&self, identity_id: &str) -> bool {
+        let sessions = self.sessions.lock().unwrap();
+        sessions.values().any(|s| s.identity_id == identity_id) || self.leaving.lock().unwrap().values().any(|i| i == identity_id)
     }
 
     fn open_lock(&self, identity_id: &str) -> Arc<tokio::sync::Mutex<()>> {
@@ -341,6 +370,7 @@ impl Core {
         let handle = mcp::start_mcp_server(opts).await?;
         *core.inner.mcp_port.lock().unwrap() = handle.port;
         *core.inner.mcp.lock().unwrap() = Some(handle);
+        core.resume_sync();
         let c = core.clone();
         let sweep = tokio::spawn(async move { c.sweep_clear_leftovers(None).await });
         *core.inner.startup_sweep.lock().unwrap() = Some(sweep);
@@ -399,6 +429,11 @@ impl Core {
                 presence,
                 handoff: HandoffCoordinator::new(deps),
                 sessions: Mutex::new(HashMap::new()),
+                leaving: Mutex::new(HashMap::new()),
+                sync_locks: Mutex::new(HashMap::new()),
+                sync_writes: Mutex::new(()),
+                syncing: Mutex::new(Default::default()),
+                runtime: tokio::runtime::Handle::current(),
                 resolve_lock: Mutex::new(()),
                 open_locks: Mutex::new(HashMap::new()),
                 events,
@@ -459,32 +494,76 @@ impl Core {
     /// Imports a profile file (`.fpprofile`): a new profile with the file's fingerprint, settings
     /// and browser data. A refused file leaves nothing behind.
     pub async fn import_identity(&self, path: &std::path::Path) -> Result<IdentityInfo> {
-        let version = self.kernel_version();
-        let kernel = version.clone().unwrap_or_else(|| MIN_KERNEL_MAJOR.to_string());
-        let path = path.to_path_buf();
-        let (imported, mut archive) = {
-            let kernel = kernel.clone();
-            tokio::task::spawn_blocking(move || crate::engine::import::open_profile_file(&path, &kernel))
-                .await
-                .map_err(|e| CoreError::Other(e.to_string()))??
-        };
-        device_allowed(imported.init.device, HostOs::current(), kernel_supports_android(version.as_deref()))?;
-        let name = imported.init.name.clone();
-        let persona = StoredPersona::V2(Box::new(imported.persona));
-        let profiles = self.inner.profiles.clone();
+        self.create_from_file(path, |_| Ok(())).await
+    }
+
+    /// `finish` runs on the new profile's directory before the profile appears.
+    async fn create_from_file(&self, path: &std::path::Path, finish: impl FnOnce(&std::path::Path) -> Result<()> + Send + 'static) -> Result<IdentityInfo> {
+        let (imported, persona, mut archive) = self.read_profile_file(path).await?;
         let inner = self.inner.clone();
-        let init = imported.init;
-        let info = tokio::task::spawn_blocking(move || {
-            profiles.create_imported(init, inner.cfg.secrets.as_ref(), &persona, |dir| {
-                crate::engine::import::unpack_profile_data(&mut archive, dir, crate::engine::import::MAX_UNPACKED)
+        tokio::task::spawn_blocking(move || {
+            inner.profiles.create_imported(imported.init, inner.cfg.secrets.as_ref(), &persona, |dir| {
+                crate::engine::import::unpack_profile_data(&mut archive, dir, crate::engine::import::MAX_UNPACKED)?;
+                finish(dir)
             })
         })
         .await
-        .map_err(|e| CoreError::Other(e.to_string()))??;
-        for w in imported.warnings {
+        .map_err(|e| CoreError::Other(e.to_string()))?
+    }
+
+    /// Reads a profile file's settings and the persona it gets on this computer. Refused when this
+    /// computer cannot present its device.
+    async fn read_profile_file(&self, path: &std::path::Path) -> Result<sync::ReadProfile> {
+        let version = self.kernel_version();
+        let kernel = version.clone().unwrap_or_else(|| MIN_KERNEL_MAJOR.to_string());
+        let path = path.to_path_buf();
+        let (imported, archive) = tokio::task::spawn_blocking(move || crate::engine::import::open_profile_file(&path, &kernel))
+            .await
+            .map_err(|e| CoreError::Other(e.to_string()))??;
+        device_allowed(imported.init.device, HostOs::current(), kernel_supports_android(version.as_deref()))?;
+        let name = &imported.init.name;
+        let (persona, moved) = imported.stored_persona().settled_on(imported.init.device, HostOs::current());
+        if moved {
+            self.inner.log(LogLevel::Info, format!("{name} is \"Same as this computer\", so it now has this computer's system and hardware"));
+        }
+        for w in &imported.warnings {
             self.inner.log(LogLevel::Info, format!("imported {name}: {w}"));
         }
-        Ok(info)
+        Ok((imported, persona, archive))
+    }
+
+    /// Writes the profile to one file (`.fpprofile`) that `import_identity` reads: fingerprint,
+    /// settings (the proxy password included), browser data and passkeys. Refused while the
+    /// profile is open.
+    pub async fn export_identity(&self, id: &str, out: &std::path::Path) -> Result<()> {
+        let lock = self.inner.open_lock(id);
+        let _held = lock.try_lock().map_err(|_| CoreError::IdentityInUse(id.to_string()))?;
+        self.pack_closed(id, out).await
+    }
+
+    /// Packs a profile whose open lock the caller holds.
+    async fn pack_closed(&self, id: &str, out: &std::path::Path) -> Result<()> {
+        let info = self.inner.profiles.get(id)?;
+        if self.inner.running(id) {
+            return Err(CoreError::IdentityInUse(id.to_string()));
+        }
+        let major = chrome_major(self.kernel_version().as_deref()).unwrap_or(MIN_KERNEL_MAJOR as u32);
+        let (inner, out) = (self.inner.clone(), out.to_path_buf());
+        tokio::task::spawn_blocking(move || {
+            let id = info.id.as_str();
+            let persona = inner.profiles.persona_or_host(id, major)?;
+            let settings = crate::engine::export::ExportedSettings {
+                groups: info.groups.clone(),
+                device: inner.profiles.device(id)?,
+                proxy: inner.profiles.launch_proxy_config(id, inner.cfg.secrets.as_ref())?,
+                start_url: inner.profiles.settings(id)?.1,
+                name: info.name.clone(),
+                persona,
+            };
+            crate::engine::export::write_profile_file(&inner.profiles.dir(id), &settings, &out)
+        })
+        .await
+        .map_err(|e| CoreError::Other(e.to_string()))?
     }
 
     /// The devices a new profile can be: this computer, a Windows PC and a Mac always; an
@@ -524,6 +603,7 @@ impl Core {
     /// Replaces the identity's groups; returns the identity as stored.
     pub fn set_groups(&self, id: &str, groups: &[String]) -> Result<IdentityInfo> {
         self.inner.profiles.set_groups(id, groups)?;
+        self.sync_changed(id);
         self.inner.profiles.get(id)
     }
 
@@ -547,7 +627,9 @@ impl Core {
     }
 
     pub fn rename_identity(&self, id: &str, name: &str) -> Result<()> {
-        self.inner.profiles.rename(id, name)
+        self.inner.profiles.rename(id, name)?;
+        self.sync_changed(id);
+        Ok(())
     }
 
     /// Refused while the identity is open or opening.
@@ -575,7 +657,9 @@ impl Core {
         let info = self.inner.profiles.get(id)?;
         let device = self.inner.profiles.device(id)?;
         let persona = self.new_persona(device, &info.name).await?;
-        StoredPersona::V2(Box::new(persona)).write(&self.inner.profiles.persona_path(id))
+        StoredPersona::V2(Box::new(persona)).write(&self.inner.profiles.persona_path(id))?;
+        self.sync_changed(id);
+        Ok(())
     }
 
     /// Everything the identity page shows. Sites come from the running browser
@@ -665,7 +749,9 @@ impl Core {
     /// Applied at the next launch. The password goes to the secret store; a proxy without one
     /// (or None) deletes the saved one.
     pub fn set_proxy(&self, id: &str, proxy: Option<ProxyConfig>) -> Result<()> {
-        self.inner.profiles.set_proxy(id, proxy, self.inner.cfg.secrets.as_ref())
+        self.inner.profiles.set_proxy(id, proxy, self.inner.cfg.secrets.as_ref())?;
+        self.sync_changed(id);
+        Ok(())
     }
 
     /// The saved proxy password, so the shell can keep it when a proxy edit leaves the password
@@ -686,7 +772,9 @@ impl Core {
 
     /// http/https only; applied at the next launch.
     pub fn set_start_url(&self, id: &str, url: Option<String>) -> Result<()> {
-        self.inner.profiles.set_start_url(id, url)
+        self.inner.profiles.set_start_url(id, url)?;
+        self.sync_changed(id);
+        Ok(())
     }
 
     /// Deletes the identity's cookies, storage, history and cache; keeps its name, persona and
@@ -699,9 +787,9 @@ impl Core {
             return Err(CoreError::IdentityInUse(id.to_string()));
         }
         let (profiles, ident) = (inner.profiles.clone(), id.to_string());
-        tokio::task::spawn_blocking(move || profiles.clear_user_data(&ident))
-            .await
-            .map_err(|e| CoreError::Other(e.to_string()))?
+        let r = tokio::task::spawn_blocking(move || profiles.clear_user_data(&ident)).await.map_err(|e| CoreError::Other(e.to_string()))?;
+        self.sync_changed(id);
+        r
     }
 
     /// Removes what an interrupted `clear_browsing_data` left behind, for one identity or all.
@@ -934,6 +1022,19 @@ impl Core {
         };
         let license = inner.cfg.license.token().await?;
         self.sweep_clear_leftovers(Some(ident.id.clone())).await;
+        self.sync_before_open(&ident.id).await;
+        // A newer copy may have brought another name.
+        let ident = inner.profiles.get(&ident.id)?;
+        let r = self.launch_and_attach(&ident, license, waited, by).await;
+        if r.is_err() {
+            // The engine may have written to the profile before it gave up.
+            self.schedule_sync(&ident.id, Duration::ZERO);
+        }
+        r
+    }
+
+    async fn launch_and_attach(&self, ident: &IdentityInfo, license: String, waited: bool, by: OpenedBy) -> Result<(Arc<Session>, bool)> {
+        let inner = &self.inner;
         // Fail closed: a configured proxy that is not valid stops the launch.
         let proxy = inner.profiles.launch_proxy_config(&ident.id, inner.cfg.secrets.as_ref())?;
         let proxy_server = proxy.as_ref().map(crate::engine::profiles::inline_server);
@@ -942,7 +1043,7 @@ impl Core {
             None => None,
         };
         // Time zone, languages and WebRTC follow the exit; a proxy without one is not opened.
-        let exit = self.exit_for_launch(&ident, proxy.as_ref()).await?;
+        let exit = self.exit_for_launch(ident, proxy.as_ref()).await?;
         let via_proxy = exit.as_ref().is_some_and(|e| e.via_proxy);
         let exit = exit.map(|e| e.exit);
 
@@ -950,18 +1051,7 @@ impl Core {
         let id = ident.id.clone();
         let major = chrome_major(self.kernel_version().as_deref()).unwrap_or(MIN_KERNEL_MAJOR as u32);
         let (persona, host) = tokio::task::spawn_blocking(move || -> Result<(StoredPersona, HostFacts)> {
-            let host = HostFacts::detect();
-            let path = profiles.persona_path(&id);
-            let persona = match StoredPersona::read(&path)? {
-                Some(p) => p,
-                // Made by name (an agent) and opened for the first time: this computer.
-                None => {
-                    let p = StoredPersona::V2(Box::new(host_persona(host.os, major)));
-                    p.write(&path)?;
-                    p
-                }
-            };
-            Ok((persona, host))
+            Ok((profiles.persona_or_host(&id, major)?, HostFacts::detect()))
         })
         .await
         .map_err(|e| CoreError::Other(e.to_string()))??;
@@ -975,11 +1065,11 @@ impl Core {
             extra_args: inner.cfg.extra_args.clone(),
             proxy_server,
             start_url,
-            webauthn_store: Some(inner.profiles.dir(&ident.id).join(crate::engine::import::PASSKEYS_ENTRY)).filter(|p| p.is_file()),
+            webauthn_store: Some(inner.profiles.passkeys_path(&ident.id)),
         };
         let (kernel, lease) = self.launch_kernel(&mut spec, waited, &fp).await?;
         let sid = uuid::Uuid::new_v4().to_string();
-        match self.attach(&sid, &ident, kernel, lease, &spec.kernel, by).await {
+        match self.attach(&sid, ident, kernel, lease, &spec.kernel, by).await {
             Ok(s) => {
                 let _ = inner.profiles.touch(&ident.id);
                 Ok((s, true))
@@ -1220,6 +1310,7 @@ impl Core {
                 s.kernel.wait_or_kill(Duration::from_secs(5)).await;
                 s.conn.close();
                 c.release_kernel(&s);
+                Core { inner: c }.schedule_sync(&s.identity_id, Duration::ZERO);
             }
         });
 
@@ -1258,6 +1349,7 @@ impl Core {
         s.kernel.wait_or_kill(Duration::from_secs(5)).await;
         s.conn.close();
         self.inner.release_kernel(&s);
+        self.schedule_sync(&s.identity_id, Duration::ZERO);
         Ok(())
     }
 }

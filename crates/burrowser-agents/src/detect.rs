@@ -35,6 +35,14 @@ pub struct HostEnv {
     /// Where to re-read the login-shell PATH when something is not found. `None` in tests and on
     /// Windows.
     pub login: Option<&'static LoginPath>,
+    /// Burrowser's own executable, for agents that can only start a local program.
+    pub app: Option<PathBuf>,
+}
+
+/// Where Burrowser can be started from later. An AppImage runs from a mount that is gone after it
+/// quits, so there the image file itself is used.
+fn own_executable() -> Option<PathBuf> {
+    std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok())
 }
 
 impl HostEnv {
@@ -47,7 +55,7 @@ impl HostEnv {
             None => current,
         };
         let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
-        Self { platform: Platform::current(), home, path, appdata, login }
+        Self { platform: Platform::current(), home, path, appdata, login, app: own_executable() }
     }
 
     /// Re-reads the login-shell PATH once. `None` when there is nothing to re-read.
@@ -104,16 +112,37 @@ pub fn config_path(id: AgentId, env: &HostEnv) -> PathBuf {
                 .join("Claude/claude_desktop_config.json"),
             Platform::Linux => h.join(".config/Claude/claude_desktop_config.json"),
         },
+        AgentId::Copilot => h.join(".copilot").join("mcp-config.json"),
+        AgentId::Grok => h.join(".grok").join("config.toml"),
+        AgentId::Qwen => h.join(".qwen").join("settings.json"),
+        AgentId::Windsurf => match env.platform {
+            Platform::Windows => env.appdata.clone().unwrap_or_else(|| h.join("AppData/Roaming")),
+            _ => h.join(".config"),
+        }
+        .join("devin")
+        .join("mcp_config.json"),
+        AgentId::Cline => h.join(".cline/data/settings/cline_mcp_settings.json"),
+        AgentId::Kiro => h.join(".kiro").join("settings").join("mcp.json"),
     }
 }
 
-/// The config file actually in use: OpenCode reads `opencode.jsonc` when it exists.
+/// Claude Desktop from the Windows package keeps its files inside the package's own folder.
+const CLAUDE_PACKAGE: &str = "AppData/Local/Packages/Claude_pzs8sxrjxfjjc";
+
+/// The config file actually in use: OpenCode reads `opencode.jsonc` when it exists, and the
+/// packaged Claude Desktop on Windows reads the copy in its package folder.
 pub fn resolve_config_path(id: AgentId, env: &HostEnv, probe: &dyn Probe) -> PathBuf {
     let p = config_path(id, env);
     if id == AgentId::OpenCode {
         let c = p.with_extension("jsonc");
         if probe.is_file(&c) {
             return c;
+        }
+    }
+    if id == AgentId::ClaudeDesktop && env.platform == Platform::Windows {
+        let package = env.home.join(CLAUDE_PACKAGE);
+        if probe.is_dir(&package) {
+            return package.join("LocalCache/Roaming/Claude/claude_desktop_config.json");
         }
     }
     p
@@ -135,7 +164,7 @@ struct Spec {
     install_command: Option<&'static str>,
 }
 
-const SPECS: [Spec; 8] = [
+const SPECS: [Spec; 14] = [
     Spec {
         id: AgentId::Claude,
         bins: &["claude"],
@@ -171,8 +200,8 @@ const SPECS: [Spec; 8] = [
         win_apps: &[],
         config_dir: ".gemini",
         connectable: true,
-        chat: false,
-        containment_note: None,
+        chat: true,
+        containment_note: Some(crate::acp::GEMINI_NOTE),
         note: None,
         docs_url: "https://github.com/google-gemini/gemini-cli",
         install_command: Some("npm i -g @google/gemini-cli"),
@@ -222,12 +251,12 @@ const SPECS: [Spec; 8] = [
         id: AgentId::ClaudeDesktop,
         bins: &[],
         mac_apps: &["/Applications/Claude.app"],
-        win_apps: &["AnthropicClaude/Claude.exe"],
+        win_apps: &["AnthropicClaude/Claude.exe", "Packages/Claude_pzs8sxrjxfjjc"],
         config_dir: "",
-        connectable: false,
+        connectable: true,
         chat: false,
         containment_note: None,
-        note: Some("Claude Desktop needs the Burrowser bridge to reach this computer. Coming soon."),
+        note: Some("After connecting, quit and reopen Claude Desktop."),
         docs_url: "https://modelcontextprotocol.io/docs/develop/connect-local-servers",
         install_command: None,
     },
@@ -245,6 +274,84 @@ const SPECS: [Spec; 8] = [
         // https://opencode.ai/docs. The docs now point at /v2/install; Burrowser's adapter is
         // written against the v1 CLI, and /install still serves it (README of the v1 branch).
         install_command: Some("curl -fsSL https://opencode.ai/install | bash"),
+    },
+    Spec {
+        id: AgentId::Copilot,
+        bins: &["copilot"],
+        mac_apps: &["/Applications/Visual Studio Code.app"],
+        win_apps: &["Programs/Microsoft VS Code/Code.exe"],
+        config_dir: ".copilot",
+        connectable: true,
+        chat: true,
+        containment_note: Some(crate::acp::COPILOT_NOTE),
+        note: None,
+        docs_url: "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers",
+        install_command: Some("npm i -g @github/copilot"),
+    },
+    Spec {
+        id: AgentId::Grok,
+        bins: &["grok"],
+        mac_apps: &[],
+        win_apps: &[],
+        config_dir: ".grok",
+        connectable: true,
+        chat: true,
+        containment_note: Some(crate::acp::GROK_NOTE),
+        note: None,
+        docs_url: "https://docs.x.ai/build/features/mcp-servers",
+        install_command: Some("curl -fsSL https://x.ai/cli/install.sh | bash"),
+    },
+    Spec {
+        id: AgentId::Qwen,
+        bins: &["qwen"],
+        mac_apps: &[],
+        win_apps: &[],
+        config_dir: ".qwen",
+        connectable: true,
+        chat: true,
+        containment_note: Some(crate::acp::QWEN_NOTE),
+        note: None,
+        docs_url: "https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/",
+        install_command: Some("npm i -g @qwen-code/qwen-code"),
+    },
+    Spec {
+        id: AgentId::Windsurf,
+        bins: &["windsurf"],
+        mac_apps: &["/Applications/Windsurf.app"],
+        win_apps: &["Programs/Windsurf/Windsurf.exe"],
+        config_dir: ".codeium/windsurf",
+        connectable: true,
+        chat: false,
+        containment_note: None,
+        note: Some("Expected to work. Not verified with Windsurf yet."),
+        docs_url: "https://docs.windsurf.com/plugins/cascade/mcp",
+        install_command: None,
+    },
+    Spec {
+        id: AgentId::Cline,
+        bins: &["cline"],
+        mac_apps: &[],
+        win_apps: &[],
+        config_dir: ".cline",
+        connectable: true,
+        chat: false,
+        containment_note: None,
+        note: Some("Expected to work. Not verified with Cline yet."),
+        docs_url: "https://docs.cline.bot/mcp/configuring-mcp-servers",
+        install_command: Some("npm i -g cline"),
+    },
+    Spec {
+        id: AgentId::Kiro,
+        bins: &["kiro-cli", "kiro"],
+        mac_apps: &["/Applications/Kiro.app"],
+        win_apps: &["Programs/Kiro/Kiro.exe"],
+        config_dir: ".kiro",
+        connectable: true,
+        chat: false,
+        containment_note: None,
+        note: Some("Expected to work. Not verified with Kiro yet."),
+        docs_url: "https://kiro.dev/docs/mcp/configuration/",
+        install_command: None,
     },
 ];
 
@@ -271,7 +378,7 @@ fn find_bin_in(env: &HostEnv, probe: &dyn Probe, names: &[&str]) -> Option<PathB
             }
         }
     }
-    for d in [".npm-global/bin", ".bun/bin", ".volta/bin", ".cargo/bin", ".hermes/bin", ".openclaw/bin", ".opencode/bin"] {
+    for d in [".npm-global/bin", ".bun/bin", ".volta/bin", ".cargo/bin", ".hermes/bin", ".grok/bin", ".openclaw/bin", ".opencode/bin"] {
         dirs.push(h.join(d));
     }
     // nvm keeps one bin folder per Node version
@@ -319,8 +426,16 @@ pub fn is_connected(id: AgentId, config: &str) -> bool {
             .unwrap_or(false)
     };
     match id {
-        AgentId::Claude | AgentId::Gemini | AgentId::Cursor | AgentId::ClaudeDesktop => json_has("mcpServers"),
-        AgentId::Codex => config
+        AgentId::Claude
+        | AgentId::Gemini
+        | AgentId::Cursor
+        | AgentId::ClaudeDesktop
+        | AgentId::Copilot
+        | AgentId::Qwen
+        | AgentId::Windsurf
+        | AgentId::Cline
+        | AgentId::Kiro => json_has("mcpServers"),
+        AgentId::Codex | AgentId::Grok => config
             .parse::<toml_edit::DocumentMut>()
             .map(|d| d.get("mcp_servers").and_then(|m| m.get("burrowser")).is_some())
             .unwrap_or(false),
@@ -514,11 +629,12 @@ pub fn detect(env: &HostEnv, probe: &dyn Probe) -> Vec<AgentInfo> {
                 name: spec.id.name().to_string(),
                 installed,
                 evidence,
-                bin: bin.map(|b| b.display().to_string()),
+                bin: bin.as_ref().map(|b| b.display().to_string()),
                 version: None,
                 connected: config_text.map(|t| is_connected(spec.id, &t)).unwrap_or(false),
                 connectable: spec.connectable,
-                chat: if spec.chat { ChatSupport::Ready } else { ChatSupport::Soon },
+                // chatting needs the command-line program, not only the app
+                chat: if spec.chat && (bin.is_some() || !installed) { ChatSupport::Ready } else { ChatSupport::External },
                 note: spec.note.map(str::to_string),
                 containment_note: spec.containment_note.map(str::to_string),
                 docs_url: spec.docs_url.to_string(),
@@ -587,6 +703,7 @@ pub(crate) mod fake {
             path: vec![PathBuf::from("/usr/bin"), PathBuf::from("/bin")],
             appdata: None,
             login: None,
+            app: Some(PathBuf::from("/Applications/Burrowser.app/Contents/MacOS/burrowser")),
         }
     }
 }
@@ -609,7 +726,8 @@ mod tests {
         assert_eq!(claude.chat, ChatSupport::Ready);
         assert_eq!(claude.install_command.as_deref(), Some("curl -fsSL https://claude.ai/install.sh | bash"));
         let ready: Vec<AgentId> = list.iter().filter(|a| a.chat == ChatSupport::Ready).map(|a| a.id).collect();
-        assert_eq!(ready, [AgentId::Claude, AgentId::Codex, AgentId::OpenClaw, AgentId::Hermes, AgentId::OpenCode]);
+        use AgentId::*;
+        assert_eq!(ready, [Claude, Codex, Gemini, OpenClaw, Hermes, OpenCode, Copilot, Grok, Qwen]);
         assert!(claude.containment_note.is_none());
         assert!(list.iter().filter(|a| a.id != AgentId::Claude && a.chat == ChatSupport::Ready).all(|a| a.containment_note.is_some()));
     }
@@ -671,8 +789,8 @@ mod tests {
     #[test]
     fn every_chat_agent_offers_an_install_command_except_on_windows() {
         let list = detect(&mac_env(), &FakeFs::default());
-        for id in [AgentId::Claude, AgentId::Codex, AgentId::OpenClaw, AgentId::Hermes, AgentId::OpenCode] {
-            assert!(get(&list, id).install_command.is_some(), "{id:?}");
+        for a in list.iter().filter(|a| a.chat == ChatSupport::Ready) {
+            assert!(a.install_command.is_some(), "{:?}", a.id);
         }
         let mut win = mac_env();
         win.platform = Platform::Windows;
@@ -700,6 +818,7 @@ mod tests {
             path: vec![PathBuf::from("C:/tools")],
             appdata: Some(PathBuf::from("C:/Users/me/AppData/Roaming")),
             login: None,
+            app: None,
         };
         let fs = FakeFs::default().file("C:/tools/hermes.exe", "").file("C:/tools/codex.cmd", "");
         let list = detect(&env, &fs);
@@ -718,8 +837,55 @@ mod tests {
         assert!(get(&list, AgentId::Cursor).installed);
         let desktop = get(&list, AgentId::ClaudeDesktop);
         assert!(desktop.installed);
-        assert!(!desktop.connectable);
-        assert!(desktop.note.as_deref().unwrap().contains("bridge"));
+        assert!(desktop.connectable);
+        assert_eq!(desktop.chat, ChatSupport::External);
+    }
+
+    #[test]
+    fn the_store_version_of_claude_desktop_keeps_its_config_in_its_package() {
+        let mut env = mac_env();
+        env.platform = Platform::Windows;
+        env.home = PathBuf::from("C:/Users/me");
+        env.appdata = Some(PathBuf::from("C:/Users/me/AppData/Roaming"));
+        let roaming = PathBuf::from("C:/Users/me/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude");
+        let fs = FakeFs::default().file(
+            "C:/Users/me/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude_desktop_config.json",
+            r#"{"mcpServers":{"burrowser":{}}}"#,
+        );
+        assert_eq!(resolve_config_path(AgentId::ClaudeDesktop, &env, &fs), roaming.join("claude_desktop_config.json"));
+        let list = detect(&env, &fs);
+        assert!(get(&list, AgentId::ClaudeDesktop).installed);
+        assert!(get(&list, AgentId::ClaudeDesktop).connected);
+    }
+
+    #[test]
+    fn copilot_in_vs_code_can_be_connected_but_only_its_cli_can_chat() {
+        let fs = FakeFs::default().dir("/Applications/Visual Studio Code.app");
+        let list = detect(&mac_env(), &fs);
+        let c = get(&list, AgentId::Copilot);
+        assert!(c.installed && c.connectable);
+        assert_eq!(c.chat, ChatSupport::External);
+        let fs = fs.file("/usr/bin/copilot", "");
+        assert_eq!(get(&detect(&mac_env(), &fs), AgentId::Copilot).chat, ChatSupport::Ready);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_the_newer_agents_and_their_configs() {
+        let fs = FakeFs::default()
+            .file("/Users/me/.grok/bin/grok", "")
+            .file("/Users/me/.grok/config.toml", "[mcp_servers.burrowser]\nurl = \"x\"\n")
+            .file("/usr/bin/qwen", "")
+            .file("/Users/me/.qwen/settings.json", r#"{"mcpServers":{"burrowser":{"httpUrl":"x"}}}"#)
+            .file("/usr/bin/cline", "")
+            .dir("/Applications/Windsurf.app")
+            .dir("/Applications/Kiro.app");
+        let list = detect(&mac_env(), &fs);
+        for id in [AgentId::Grok, AgentId::Qwen, AgentId::Cline, AgentId::Windsurf, AgentId::Kiro] {
+            assert!(get(&list, id).installed && get(&list, id).connectable, "{id:?}");
+        }
+        assert!(get(&list, AgentId::Grok).connected && get(&list, AgentId::Qwen).connected);
+        assert!(!get(&list, AgentId::Kiro).connected);
     }
 
     #[cfg(unix)]

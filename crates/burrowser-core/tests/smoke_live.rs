@@ -277,7 +277,7 @@ async fn core_and_mcp_against_the_real_kernel() {
     let tools = client.list_all_tools().await.unwrap();
     let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
     println!("tools/list: {names:?}");
-    assert_eq!(names.len(), 8);
+    assert_eq!(names, burrowser_core::mcp::TOOL_NAMES);
 
     let opened = client.call_tool(call("open_profile", json!({ "profile": "Smoke Test" }))).await.unwrap();
     println!("open_profile: {}", text_of(&opened));
@@ -938,4 +938,193 @@ async fn live_view_against_the_real_kernel() {
     assert!(core.live_view(&info.id, LiveViewOptions::default()).is_err());
     let _ = core.delete_identity(&ident.id);
     core.shutdown().await;
+}
+
+const SIGN_IN_PAGE: &str = r#"<!doctype html><title>sign in</title>
+<button id="create">Register</button><button id="get">Sign in</button><div id="out">idle</div><div id="cookie"></div>
+<script>
+const show = p => p.then(t => out.textContent = t, e => out.textContent = 'failed: ' + e);
+const bytes = s => new TextEncoder().encode(s);
+document.getElementById('cookie').textContent = 'cookie:' + document.cookie;
+document.getElementById('create').onclick = () => {
+  document.cookie = 'session=kept; max-age=86400; path=/';
+  show(navigator.credentials.create({ publicKey: {
+    challenge: bytes('c'), rp: { id: 'localhost', name: 'Smoke' }, user: { id: bytes('user-7'), name: 'ann', displayName: 'Ann' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+  } }).then(() => 'registered'));
+};
+document.getElementById('get').onclick = () => show(navigator.credentials.get({ publicKey: { challenge: bytes('c'), rpId: 'localhost' } })
+  .then(c => 'signed in as ' + new TextDecoder().decode(c.response.userHandle)));
+</script>"#;
+
+/// The account's cloud as one file in memory.
+#[derive(Default)]
+struct OneFile(Mutex<Option<(String, String, Vec<u8>)>>);
+
+#[async_trait::async_trait]
+impl burrowser_core::SyncRemote for OneFile {
+    async fn account(&self) -> Result<String, burrowser_core::SyncProblem> {
+        Ok("me".into())
+    }
+    async fn list(&self) -> Result<Vec<burrowser_core::engine::cloud::CloudEntry>, burrowser_core::SyncProblem> {
+        let one = self.0.lock().unwrap().clone();
+        Ok(one.into_iter().map(|(sync_id, name, d)| burrowser_core::engine::cloud::CloudEntry { sync_id, name, size: Some(d.len() as u64), uploaded_at: None }).collect())
+    }
+    async fn copy(&self, _: &str) -> Result<burrowser_core::engine::cloud::CloudCopy, burrowser_core::SyncProblem> {
+        use burrowser_core::engine::cloud::{content_version, CloudCopy};
+        Ok(match &*self.0.lock().unwrap() {
+            None => CloudCopy::Gone,
+            Some((_, _, d)) if d.is_empty() => CloudCopy::Empty,
+            Some((_, _, d)) => CloudCopy::Version(content_version(d)),
+        })
+    }
+    async fn register(&self, sync_id: &str, name: &str) -> Result<(), burrowser_core::SyncProblem> {
+        let mut one = self.0.lock().unwrap();
+        let data = one.take().map(|o| o.2).unwrap_or_default();
+        *one = Some((sync_id.into(), name.into(), data));
+        Ok(())
+    }
+    async fn upload(&self, _: &str, file: &std::path::Path) -> Result<String, burrowser_core::SyncProblem> {
+        let d = std::fs::read(file).unwrap();
+        let v = burrowser_core::engine::cloud::content_version(&d);
+        self.0.lock().unwrap().as_mut().unwrap().2 = d;
+        Ok(v)
+    }
+    async fn download(&self, _: &str, to: &std::path::Path) -> Result<String, burrowser_core::SyncProblem> {
+        let d = self.0.lock().unwrap().as_ref().unwrap().2.clone();
+        std::fs::write(to, &d).unwrap();
+        Ok(burrowser_core::engine::cloud::content_version(&d))
+    }
+    async fn remove(&self, _: &str) -> Result<(), burrowser_core::SyncProblem> {
+        *self.0.lock().unwrap() = None;
+        Ok(())
+    }
+}
+
+/// A new profile keeps a passkey; synced to a second computer it signs in there with that passkey
+/// and still has the site's cookie. The cloud is a file in memory, or a real server with
+/// BURROWSER_SMOKE_SERVER and BURROWSER_SMOKE_KEY (an account on a paid plan; the test removes
+/// the profile it uploaded).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn a_synced_profile_signs_in_with_its_passkey_on_another_computer() {
+    support::tls();
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    // WebAuthn takes a domain, not an address.
+    let page = format!("http://localhost:{}/", l.local_addr().unwrap().port());
+    let app = axum::Router::new().route("/", axum::routing::get(|| async { axum::response::Html(SIGN_IN_PAGE) }));
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    let cloud: Arc<dyn burrowser_core::SyncRemote> = match (std::env::var("BURROWSER_SMOKE_SERVER"), std::env::var("BURROWSER_SMOKE_KEY")) {
+        (Ok(server), Ok(key)) => Arc::new(burrowser_core::engine::cloud::CloudClient::new(Arc::new(move || {
+            Some(burrowser_core::engine::devices::LibraryAccount { server: server.clone(), key: key.clone() })
+        }))),
+        _ => Arc::new(OneFile::default()),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut pcs = Vec::new();
+    for pc in ["a", "b"] {
+        let token = format!("{:032x}", rand_token());
+        let mut cfg = CoreConfig::new(token.clone(), Arc::new(EnvLicense::from_env()));
+        cfg.profiles_dir = dir.path().join(pc);
+        cfg.mcp_port = 0;
+        cfg.sync = Some(cloud.clone());
+        cfg.secrets = Arc::new(burrowser_core::MemorySecretStore::default());
+        let core = Core::start(cfg, Arc::new(Notes::default())).await.unwrap();
+        let transport = StreamableHttpClientTransport::from_config(StreamableHttpClientTransportConfig::with_uri(core.mcp_url().as_str()).auth_header(token));
+        pcs.push((core, ().serve(transport).await.unwrap()));
+    }
+    let (a, b) = (&pcs[0], &pcs[1]);
+
+    let visit = async |(core, client): &(Core, rmcp::service::RunningService<rmcp::RoleClient, ()>), button: &str| {
+        let opened = client.call_tool(call("open_profile", json!({ "profile": "Passkeys" }))).await.unwrap();
+        assert_ne!(opened.is_error, Some(true), "{}", text_of(&opened));
+        let sid = serde_json::from_str::<Value>(&text_of(&opened)).unwrap()["sessionId"].as_str().unwrap().to_string();
+        client.call_tool(call("navigate", json!({ "sessionId": sid, "url": page }))).await.unwrap();
+        client.call_tool(call("click", json!({ "sessionId": sid, "selector": button }))).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let text = text_of(&client.call_tool(call("read_page", json!({ "sessionId": sid }))).await.unwrap());
+        core.close_identity(&sid).await.unwrap();
+        println!("{button}: {text}");
+        text
+    };
+    assert!(visit(a, "#create").await.contains("registered"));
+    let id = a.0.identities().unwrap()[0].id.clone();
+    a.0.sync_enable(&id).await.unwrap();
+    let entry = b.0.cloud_profiles().await.unwrap().remove(0);
+    println!("synced file: {:?} bytes", entry.size);
+    b.0.sync_add(&entry.sync_id).await.unwrap();
+    let text = visit(b, "#get").await;
+    assert!(text.contains("signed in as user-7"), "{text}");
+    assert!(text.contains("cookie:session=kept"), "{text}");
+
+    // Its use on b goes up by itself.
+    let there = b.0.identities().unwrap()[0].id.clone();
+    for _ in 0..100 {
+        if b.0.sync_status(&there).state == burrowser_core::SyncState::Synced {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(b.0.sync_status(&there).state, burrowser_core::SyncState::Synced, "{:?}", b.0.sync_status(&there));
+    cloud.remove(&entry.sync_id).await.unwrap();
+    assert!(cloud.list().await.unwrap().iter().all(|e| e.sync_id != entry.sync_id));
+    for (core, _) in pcs {
+        core.shutdown().await;
+    }
+}
+
+/// Runs the bundled site recipes on the real sites, each in a fresh profile, and
+/// prints what each returned. Sites change and may ask a new profile for a check, so only the ones
+/// named in BURROWSER_SMOKE_RECIPES (comma separated, default: a few without such checks) must work.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn recipes_against_the_real_sites() {
+    let must = std::env::var("BURROWSER_SMOKE_RECIPES").unwrap_or_else(|_| "hackernews/top,github/repo,npm/package,pypi/package".into());
+    let dir = tempfile::tempdir().unwrap();
+    let token = format!("{:032x}", rand_token());
+    let mut cfg = CoreConfig::new(token.clone(), Arc::new(EnvLicense::from_env()));
+    cfg.profiles_dir = dir.path().join("profiles");
+    cfg.mcp_port = 0;
+    let core = Core::start(cfg, Arc::new(Notes::default())).await.unwrap();
+    support::tls();
+    let transport = StreamableHttpClientTransport::from_config(StreamableHttpClientTransportConfig::with_uri(core.mcp_url()).auth_header(token));
+    let client = ().serve(transport).await.unwrap();
+    let opened = client.call_tool(call("open_profile", json!({ "profile": "Recipes" }))).await.unwrap();
+    let sid = serde_json::from_str::<Value>(&text_of(&opened)).unwrap()["sessionId"].as_str().unwrap().to_string();
+    let _ = client.call_tool(call("close_profile", json!({ "sessionId": sid }))).await;
+    // A few sites at a time, each in its own fresh profile.
+    let client = &client;
+    let runs = burrowser_core::recipes::all().iter().map(|r| async move {
+        let opened = client.call_tool(call("open_profile", json!({ "profile": r.id.replace('/', " ") }))).await.unwrap();
+        let sid = serde_json::from_str::<Value>(&text_of(&opened)).unwrap()["sessionId"].as_str().unwrap().to_string();
+        let args = match r.id.as_str() {
+            "amazon/search" | "walmart/search" => json!({ "query": "usb c cable", "limit": 2 }),
+            "duckduckgo/search" | "google/search" | "reddit/search" => json!({ "query": "rust language", "limit": 2 }),
+            "github/repo" => json!({ "owner": "rust-lang", "name": "rust" }),
+            "hackernews/item" => json!({ "id": 1, "limit": 2 }),
+            "indeed/jobs" => json!({ "query": "nurse", "location": "Austin, TX", "limit": 2 }),
+            "yelp/search" => json!({ "query": "coffee", "location": "San Francisco, CA", "limit": 2 }),
+            "medium/tag" => json!({ "tag": "programming", "limit": 2 }),
+            "npm/package" => json!({ "name": "@types/node", "versions": 2 }),
+            "pypi/package" => json!({ "name": "requests", "releases": 2 }),
+            "reddit/comments" => json!({ "id": "z1c9z", "limit": 2 }),
+            "reddit/hot" => json!({ "subreddit": "rust", "limit": 2 }),
+            "x/timeline" => json!({ "limit": 2 }),
+            _ => json!({}),
+        };
+        let started = std::time::Instant::now();
+        let run = client.call_tool(call("run_recipe", json!({ "sessionId": sid, "recipe": r.id, "args": args })));
+        // A handoff would wait for a person: not here.
+        let (ok, text) = match tokio::time::timeout(Duration::from_secs(45), run).await {
+            Ok(Ok(res)) => (res.is_error != Some(true) && text_of(&res).contains("\"data\""), text_of(&res)),
+            Ok(Err(e)) => (false, e.to_string()),
+            Err(_) => (false, "waits for a person".into()),
+        };
+        println!("{} {} {:.1}s {}", if ok { "OK  " } else { "FAIL" }, r.id, started.elapsed().as_secs_f32(), text.chars().take(420).collect::<String>());
+        let _ = client.call_tool(call("close_profile", json!({ "sessionId": sid }))).await;
+        (r.id.as_str(), ok)
+    });
+    let done: Vec<(&str, bool)> = futures_util::StreamExt::collect(futures_util::StreamExt::buffer_unordered(futures_util::stream::iter(runs), 5)).await;
+    let failed: Vec<&str> = done.into_iter().filter(|(id, ok)| !ok && must.split(',').any(|m| m == *id)).map(|(id, _)| id).collect();
+    assert!(failed.is_empty(), "{failed:?}");
 }

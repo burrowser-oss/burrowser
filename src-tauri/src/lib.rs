@@ -46,6 +46,11 @@ use burrowser_core::engine::kernel_manager::KernelManager;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+/// The plan is checked with the server again when the main window comes forward, at most this often.
+const PLAN_CHECK_ON_FOCUS: std::time::Duration = std::time::Duration::from_secs(10);
+/// And in the background.
+const PLAN_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
 macro_rules! say {
     ($($t:tt)*) => { eprintln!("[burrowser] {}", format!($($t)*)) };
 }
@@ -142,6 +147,9 @@ fn build_main(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
         if let WindowEvent::Focused(true) = e {
             if let Some(shell) = app2.try_state::<Arc<Shell>>() {
                 shell.live.set_visible(true);
+                // back from the website, maybe with a new plan
+                let shell = shell.inner().clone();
+                tauri::async_runtime::spawn(async move { shell.check_plan(PLAN_CHECK_ON_FOCUS).await });
             }
         }
         // Closing the window tucks Burrowser back into the tray; Quit lives in the tray menu.
@@ -415,6 +423,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         account: Mutex::new(AccountState::Out),
         client: AccountClient::new(),
         license,
+        signed_key: Mutex::new(None),
+        plan_checked: Mutex::new(None),
         runs: Mutex::new(Default::default()),
         agents: Mutex::new(Default::default()),
         run_tokens: Mutex::new(Default::default()),
@@ -475,6 +485,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             if let Some(r) = s2.runner.get() {
                 r.on_core_event(&ev);
             }
+            if let CoreEvent::SyncChanged { identity } = &ev {
+                let _ = s2.app.emit(shell::EV_SYNC, serde_json::json!({ "id": identity }));
+            }
             if let CoreEvent::SessionClosed { identity, crashed: true, .. } = &ev {
                 s2.crashed.lock().unwrap().insert(identity.clone());
             }
@@ -494,6 +507,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             let _ = s3.runner.set(task_runner::TaskRunner::spawn(s3.clone()));
         }
     });
+    // a plan bought while only agents use the app, with its window closed
+    let s4 = Arc::downgrade(&shell);
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(PLAN_CHECK_EVERY).await;
+            let Some(shell) = s4.upgrade() else { return };
+            shell.check_plan(PLAN_CHECK_EVERY / 2).await;
+        }
+    });
 
     #[cfg(desktop)]
     {
@@ -509,6 +531,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Ok(())
+}
+
+pub use burrowser_agents::writers::BRIDGE_ARG;
+
+/// Serves MCP on stdin and stdout by passing it to the running app: no window, no tray.
+pub fn run_bridge() {
+    let Ok(rt) = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() else { return };
+    let url = format!("http://127.0.0.1:{MCP_PORT}/mcp");
+    // an agent may start together with the computer, before Burrowser is up
+    let wait = std::time::Duration::from_secs(20);
+    let read_token = || token::read_token(&token::data_dir());
+    rt.block_on(burrowser_core::bridge::run(url, read_token, wait, tokio::io::BufReader::new(tokio::io::stdin()), tokio::io::stdout()));
+    // a read on stdin cannot be cancelled
+    rt.shutdown_background();
 }
 
 pub fn run() {
@@ -555,6 +591,15 @@ pub fn run() {
             commands::identities_create,
             commands::identities_import,
             commands::identities_device_choices,
+            commands::identity_export,
+            commands::sync_status,
+            commands::sync_enable,
+            commands::sync_disable,
+            commands::sync_now,
+            commands::sync_resolve,
+            commands::cloud_profiles,
+            commands::cloud_add,
+            commands::cloud_remove,
             commands::identities_rename,
             commands::identities_delete,
             commands::identity_set_groups,

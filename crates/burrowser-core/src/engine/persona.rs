@@ -453,6 +453,28 @@ impl StoredPersona {
         }
     }
 
+    /// The persona as it should be on this computer. "Same as this computer" follows the
+    /// computer: brought over from another system it becomes this one's, keeping its seeds.
+    /// Everything else stays as it is. Also says whether it changed.
+    pub fn settled_on(self, device: Device, host: HostOs) -> (StoredPersona, bool) {
+        let StoredPersona::V2(p) = &self else { return (self, false) };
+        let claims = match (p.is_mac(), p.is_linux_host()) {
+            (true, _) => HostOs::Mac,
+            (_, true) => HostOs::Linux,
+            _ => HostOs::Windows,
+        };
+        if device != Device::Host || claims == host {
+            return (self, false);
+        }
+        let mut n = host_persona(host, p.chrome_major);
+        n.seed = p.seed.clone();
+        n.canvas_seed = p.canvas_seed.clone();
+        n.audio_seed = p.audio_seed.clone();
+        n.domrect_seed = p.domrect_seed.clone();
+        n.created_at = p.created_at;
+        (StoredPersona::V2(Box::new(n)), true)
+    }
+
     /// Where the device came from (version 2 Windows and Android personas).
     pub fn device_origin(&self) -> Option<DeviceOrigin> {
         match self {

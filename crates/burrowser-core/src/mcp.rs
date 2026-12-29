@@ -48,11 +48,13 @@ pub const PAYMENT_HINT: &str = "payment page: call request_human so the person c
 pub const POSTING_HINT: &str =
     "this click would post or send something; the person was asked to do it themselves. Read the page to see what they did";
 pub const MAX_TEXT: usize = 8000;
+/// Largest recipe result handed to an agent, in bytes of JSON.
+pub const MAX_RECIPE_RESULT: usize = 100_000;
 /// Progress messages while a tool call waits for the person.
 pub const PROGRESS_HANDOFF: &str = "waiting for the person to finish in the browser";
 pub const PROGRESS_OPEN: &str = "opening the browser; the person may need to sign in to Burrowser first, or Burrowser may still be downloading its browser engine";
 pub const DEFAULT_MCP_PORT: u16 = 47800;
-pub const TOOL_NAMES: [&str; 9] = [
+pub const TOOL_NAMES: [&str; 11] = [
     "list_profiles",
     "open_profile",
     "navigate",
@@ -60,6 +62,8 @@ pub const TOOL_NAMES: [&str; 9] = [
     "click",
     "fill",
     "screenshot",
+    "list_recipes",
+    "run_recipe",
     "request_human",
     "close_profile",
 ];
@@ -70,12 +74,16 @@ pub trait McpPage: Send + Sync {
     async fn url(&self) -> Result<String>;
     async fn title(&self) -> Result<String>;
     async fn goto(&self, url: &str) -> Result<()>;
+    /// Like `goto`, but returns once the document is there, with images and widgets still loading.
+    async fn goto_document(&self, url: &str) -> Result<()>;
     async fn click(&self, selector: &str) -> Result<()>;
     async fn fill(&self, selector: &str, value: &str) -> Result<()>;
     async fn screenshot(&self) -> Result<Vec<u8>>;
     async fn inner_text(&self, selector: &str) -> Result<String>;
     async fn wait_for_load(&self, timeout: Duration) -> Result<()>;
     async fn snapshot(&self) -> Result<PageSnapshot>;
+    /// Evaluates a script of ours where the page cannot see it and returns its JSON value.
+    async fn run_script(&self, script: &str) -> Result<Value>;
     /// Labels of the element `selector` names and of the control around it, for the posting
     /// gate (`detectors::ACTION_LABELS_FN`). Waits for the element like `click`.
     async fn action_labels(&self, _selector: &str) -> Result<Vec<String>> {
@@ -459,6 +467,21 @@ struct IdentityArgs {
     profile: String,
 }
 
+#[derive(Deserialize)]
+struct ListRecipesArgs {
+    #[serde(default)]
+    site: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RunRecipeArgs {
+    session_id: String,
+    recipe: String,
+    #[serde(default)]
+    args: Map<String, Value>,
+}
+
 /// The scope the auth layer put on this request. A request that somehow has none may touch
 /// nothing.
 fn scope_of(ctx: &RequestContext<RoleServer>) -> Scope {
@@ -569,6 +592,23 @@ pub fn tools() -> Vec<Tool> {
             ),
         ),
         Tool::new("screenshot", "PNG screenshot of the current page.", schema(json!({ "sessionId": sid }), &["sessionId"])),
+        Tool::new(
+            "list_recipes",
+            "List site recipes: ready-made readers for popular sites (search results, posts, products, packages) that return JSON. Prefer one over reading a page yourself. Each row has the id and arguments for run_recipe.",
+            schema(json!({ "site": { "type": "string", "description": "Only this site, for example reddit" } }), &[]),
+        ),
+        Tool::new(
+            "run_recipe",
+            "Run one recipe in this browser and return its data as JSON. It opens the site in the current tab, with the profile's own sign-ins, and only reads. Same handoff behavior as navigate.",
+            schema(
+                json!({
+                    "sessionId": sid,
+                    "recipe": { "type": "string", "description": "Recipe id from list_recipes, for example reddit/hot" },
+                    "args": { "type": "object", "description": "Arguments of the recipe, as list_recipes shows them" }
+                }),
+                &["sessionId", "recipe"],
+            ),
+        ),
         Tool::new(
             "request_human",
             "Ask the human to take over this browser window (login, unusual verification). Waits until they finish, give up or close it.",
@@ -818,6 +858,40 @@ impl McpState {
         Some(ok(merge(m, self.summary(page).await)))
     }
 
+    /// Opens the recipe's page like `navigate` (a captcha goes to the person first), then reads it.
+    async fn run_recipe(&self, p: RunRecipeArgs, scope: &Scope, ctx: &RequestContext<RoleServer>) -> Result<CallToolResult> {
+        let recipe = crate::recipes::find(&p.recipe)?;
+        let given = recipe.arguments(&p.args)?;
+        let session = self.session(scope, &p.session_id)?;
+        let page = session.page();
+        page.goto_document(&recipe.entry_url(&given)).await?;
+        let mut m = Map::from_iter([("recipe".to_string(), json!(recipe.id))]);
+        m.extend(self.inspect(&p.session_id, &page, ctx).await?);
+        if m.get("handoff").is_some_and(|h| h["result"] != HandoffResult::Resolved.as_str()) {
+            return Ok(ok(merge(m, self.summary(&page).await)));
+        }
+        let host = host_of(&page.url().await?);
+        if !recipe.allows_host(&host) {
+            return Err(CoreError::Page(format!(
+                "{} did not run: the site led to {host}, not to its own page. It may want the person to sign in or accept something; look with read_page or screenshot, or call request_human.",
+                recipe.id
+            )));
+        }
+        let data = page.run_script(&recipe.script(&given, &session.identity())).await.map_err(|e| {
+            let hint = if recipe.needs_sign_in {
+                "This profile must be signed in to the site: call request_human for that, then run the recipe again."
+            } else {
+                "The page is open in the browser: look with screenshot. If the site asks for a check, call request_human, then run the recipe again."
+            };
+            CoreError::Page(format!("{}: {e}. {hint}", recipe.id))
+        })?;
+        if data.to_string().len() > MAX_RECIPE_RESULT {
+            return Err(CoreError::Page(format!("{} returned too much data. Ask for less, for example with a smaller limit.", recipe.id)));
+        }
+        m.insert("data".into(), data);
+        Ok(ok(Value::Object(m)))
+    }
+
     async fn dispatch(
         &self,
         req: CallToolRequestParams,
@@ -925,6 +999,15 @@ impl McpState {
                     Ok(CallToolResult::success(vec![ContentBlock::image(data, "image/png")]))
                 }
                 .await
+            }
+            "list_recipes" => {
+                let p: ListRecipesArgs = args(a)?;
+                let l: Vec<Value> = crate::recipes::list(p.site.as_deref()).into_iter().map(|r| r.describe()).collect();
+                Ok(ok(json!({ "recipes": l })))
+            }
+            "run_recipe" => {
+                let p: RunRecipeArgs = args(a)?;
+                self.run_recipe(p, &scope, &ctx).await
             }
             "request_human" => {
                 let p: HumanArgs = args(a)?;

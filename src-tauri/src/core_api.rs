@@ -320,6 +320,8 @@ pub enum CoreEvent {
     /// `result` is None when the handoff failed; `error` then says why.
     HandoffEnded { session_id: String, result: Option<HandoffResult>, error: Option<String> },
     Log { level: LogLevel, message: String },
+    /// The sync state of a profile changed.
+    SyncChanged { identity: String },
     /// Some core events were missed; re-read sessions and handoff state.
     Resync,
     /// A browser download ended. `run`: the run key of the conversation or task run that used the
@@ -359,6 +361,17 @@ impl CoreError {
     pub fn with_code(code: &'static str, m: impl Into<String>) -> Self {
         Self { code, message: m.into() }
     }
+}
+
+pub use burrowser_core::{types::CloudProfile, SyncChoice, SyncState};
+
+/// How a profile's cloud sync stands, worded for the person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStatus {
+    pub state: SyncState,
+    pub synced_at: Option<i64>,
+    pub problem: Option<CoreError>,
 }
 
 impl std::fmt::Display for CoreError {
@@ -404,6 +417,10 @@ pub trait LiveFrames: Send {
     async fn next(&mut self) -> Option<LiveFrame>;
 }
 
+fn not_in_preview() -> CoreError {
+    CoreError::with_code("unsupported", crate::i18n::tr("err.sync.preview", &[]))
+}
+
 #[async_trait]
 pub trait CoreApi: Send + Sync {
     /// "preview" for the stand-in, "engine" for the real core, "unavailable" when the real
@@ -424,6 +441,38 @@ pub trait CoreApi: Send + Sync {
     /// Imports a profile file: a new profile with the file's fingerprint, settings and data.
     /// A refused file leaves nothing behind.
     async fn import_identity(&self, path: &std::path::Path) -> Result<IdentityInfo, CoreError>;
+    /// Writes the profile to one file, sign-ins and proxy password included. Only while its
+    /// browser is closed.
+    async fn export_identity(&self, _id: &str, _path: &std::path::Path) -> Result<(), CoreError> {
+        Err(not_in_preview())
+    }
+    fn sync_status(&self, _id: &str) -> SyncStatus {
+        SyncStatus { state: SyncState::Off, synced_at: None, problem: None }
+    }
+    /// Uploads the profile; when that fails sync stays off.
+    async fn sync_enable(&self, _id: &str) -> Result<(), CoreError> {
+        Err(not_in_preview())
+    }
+    /// Removes the cloud copy; the profile stays on every computer that has it.
+    async fn sync_disable(&self, _id: &str) -> Result<(), CoreError> {
+        Err(not_in_preview())
+    }
+    async fn sync_now(&self, _id: &str) -> Result<(), CoreError> {
+        Err(not_in_preview())
+    }
+    async fn sync_resolve(&self, _id: &str, _keep: SyncChoice) -> Result<(), CoreError> {
+        Err(not_in_preview())
+    }
+    /// The account's synced profiles, on this computer or not.
+    async fn cloud_profiles(&self) -> Result<Vec<CloudProfile>, CoreError> {
+        Ok(vec![])
+    }
+    async fn cloud_add(&self, _sync_id: &str) -> Result<IdentityInfo, CoreError> {
+        Err(not_in_preview())
+    }
+    async fn cloud_remove(&self, _sync_id: &str) -> Result<(), CoreError> {
+        Err(not_in_preview())
+    }
     /// The devices a new profile can be (Android only when the engine can present one).
     fn device_choices(&self) -> Vec<Device>;
     /// "New fingerprint": a new device-based fingerprint for the device the profile has.
@@ -438,6 +487,10 @@ pub trait CoreApi: Send + Sync {
     fn revoke_run_token(&self, _token: &str) {}
     fn revoke_all_run_tokens(&self) {}
     fn delete_identity(&self, id: &str) -> Result<(), CoreError>;
+    /// Also removes the cloud copy, first; when that fails nothing is deleted.
+    async fn delete_identity_and_cloud_copy(&self, id: &str) -> Result<(), CoreError> {
+        self.delete_identity(id)
+    }
     fn handoff_clicked(&self, session_id: &str);
     fn handoff_done(&self);
     fn active_handoff(&self) -> Option<HandoffNotice>;

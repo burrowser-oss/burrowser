@@ -23,6 +23,8 @@ import { allGroups } from '../lib/scope'
 import { useI18n } from '../i18n'
 import { formatDate, relativeTime } from '../i18n/format'
 import { useApp } from '../store'
+import { ProfileExport } from '../components/ProfileExport'
+import { DeleteCloudCopy, ProfileSync } from '../components/ProfileSync'
 import { ProxyFields, ProxyModeTabs } from '../components/proxy'
 import { CloseText } from './Browsers'
 
@@ -35,6 +37,8 @@ export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: 
   const [confirm, setConfirm] = useState<'clear' | 'delete' | 'close' | 'fingerprint' | null>(null)
 
   const view = identities?.find((i) => i.id === id)
+  const synced = !!view?.sync && view.sync !== 'off'
+  const [cloudCopy, setCloudCopy] = useState(false)
   const browser = browsers?.find((b) => b.identityId === id)
   const running = !!browser
 
@@ -168,6 +172,9 @@ export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: 
               <Proxy d={d} onSaved={setD} />
               <StartPage d={d} onSaved={setD} />
 
+              <ProfileSync id={id} name={d.name} running={running} onReplaced={load} />
+              <ProfileExport id={id} name={d.name} running={running} />
+
               <section aria-labelledby="s-storage">
                 <h2 className="section__title" id="s-storage">
                   {t('profile.storage.title')}
@@ -295,6 +302,7 @@ export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: 
         <Dialog label={t('profiles.delete.label', { name: d.name })} onClose={() => setConfirm(null)} size="sm">
           <h2 className="dialog__title">{t('profiles.delete.title', { name: d.name })}</h2>
           <p className="dialog__text">{t('profile.delete.text', { name: d.name })}</p>
+          {synced && <DeleteCloudCopy on={cloudCopy} onChange={setCloudCopy} />}
           <div className="dialog__actions">
             <button className="bw-btn bw-btn--ghost" onClick={() => setConfirm(null)} data-autofocus>
               {t('common.keepIt')}
@@ -307,7 +315,7 @@ export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: 
                 void act(
                   'delete',
                   async () => {
-                    setIdentities(await api.deleteIdentity(id))
+                    setIdentities(await api.deleteIdentity(id, synced && cloudCopy))
                     toast({ tone: 'success', title: t('profiles.deleted', { name: d.name }) })
                     onBack()
                   },

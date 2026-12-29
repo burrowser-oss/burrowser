@@ -29,6 +29,12 @@ fn restrict(_p: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The token the app wrote, when it has been started once.
+pub fn read_token(dir: &Path) -> Option<String> {
+    let t = std::fs::read_to_string(dir.join(TOKEN_FILE)).ok()?.trim().to_string();
+    valid(&t).then_some(t)
+}
+
 /// Reads `<dir>/mcp-token`, or writes a new 32-byte hex token there if missing or malformed.
 pub fn load_or_create_token(dir: &Path) -> std::io::Result<String> {
     let file = dir.join(TOKEN_FILE);

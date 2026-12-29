@@ -1,6 +1,7 @@
 // Captures every screen and state from the mock bridge (no Tauri needed).
 // Usage: pnpm ui:dev in one terminal, then: pnpm ui:shots [filter] [--lang <code>]
 // --lang (or BW_LANG) picks the UI language and writes to screenshots/<code>/.
+// BW_CHROMIUM is the path of a headless Chromium to use instead of playwright's own.
 // BW_THEMES=light,dark and BW_SIZES=1280,900 limit the variants; BW_AUDIT=1 also writes audit.json.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -191,6 +192,20 @@ const SHOTS = [
     await p.getByText("didn't accept").waitFor()
     await p.getByRole('heading', { name: L('Proxy') }).scrollIntoViewIfNeeded()
   }],
+  ['identity-sync', 'identity-idle', async (p) => {
+    await p.getByRole('switch').click()
+    await p.getByRole('button', { name: K('profile.sync.now') }).waitFor()
+    await p.getByRole('heading', { name: K('profile.export.title') }).scrollIntoViewIfNeeded()
+  }],
+  ['identity-sync-conflict', 'sync-conflict', async (p) => {
+    await p.getByRole('button', { name: L('Profiles') }).first().click()
+    await p.locator('.list__row', { hasText: K('profiles.meta.conflict') }).locator('.list__name').click()
+    await p.getByRole('button', { name: K('profile.sync.conflict.here') }).scrollIntoViewIfNeeded({ timeout: 5000 })
+  }],
+  ['identity-export', 'identity-idle', async (p) => {
+    await p.getByRole('button', { name: K('profile.export.action') }).click()
+    await p.getByRole('dialog').waitFor()
+  }],
   ['identity-storage', 'identity-idle', async (p) => { await p.getByRole('heading', { name: L('Danger zone') }).scrollIntoViewIfNeeded(); await wait(200) }],
   ['identity-clear', 'identity-idle', async (p) => {
     await p.getByRole('button', { name: L('Clear browsing data') }).click()
@@ -200,7 +215,7 @@ const SHOTS = [
   ['identity-error', 'identity-error', async (p) => { await p.getByRole('alert').waitFor() }],
 ]
 
-const browser = await chromium.launch({ channel: process.env.BW_CHANNEL || undefined })
+const browser = await chromium.launch({ channel: process.env.BW_CHANNEL || undefined, executablePath: process.env.BW_CHROMIUM || undefined })
 const sizes = [
   ['1280', { width: 1280, height: 800 }],
   ['900', { width: 900, height: 700 }],

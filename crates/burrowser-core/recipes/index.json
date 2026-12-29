@@ -1,0 +1,391 @@
+[
+  {
+    "id": "amazon/search",
+    "summary": "Search results: title, price, rating and reviews.",
+    "domains": [
+      "www.amazon.com"
+    ],
+    "entry": "https://www.amazon.com/s?k={query}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 12,
+        "max": 40
+      }
+    ]
+  },
+  {
+    "id": "duckduckgo/search",
+    "summary": "Web search results, title, url and snippet.",
+    "domains": [
+      "html.duckduckgo.com"
+    ],
+    "entry": "https://html.duckduckgo.com/html/?q={query}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 10,
+        "max": 30
+      }
+    ]
+  },
+  {
+    "id": "github/repo",
+    "summary": "Public metadata for one repository: stars, forks, language, topics.",
+    "domains": [
+      "github.com"
+    ],
+    "entry": "https://github.com/{owner}/{name}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "owner",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "google/search",
+    "summary": "Web search results: title, url and snippet.",
+    "domains": [
+      "www.google.com"
+    ],
+    "entry": "https://www.google.com/search?q={query}&hl={lang}&num=20",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 10,
+        "max": 30
+      },
+      {
+        "name": "lang",
+        "type": "string",
+        "default": "en",
+        "description": "hl parameter, e.g. en, de, ru."
+      }
+    ]
+  },
+  {
+    "id": "hackernews/item",
+    "summary": "One story and its comments, by item id.",
+    "domains": [
+      "news.ycombinator.com"
+    ],
+    "entry": "https://news.ycombinator.com/item?id={id}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "id",
+        "type": "number",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 30,
+        "max": 200
+      }
+    ]
+  },
+  {
+    "id": "hackernews/top",
+    "summary": "The stories on the front page.",
+    "domains": [
+      "news.ycombinator.com"
+    ],
+    "entry": "https://news.ycombinator.com/",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 30,
+        "max": 30
+      }
+    ]
+  },
+  {
+    "id": "indeed/jobs",
+    "summary": "Job postings for a query and location.",
+    "domains": [
+      "www.indeed.com"
+    ],
+    "entry": "https://www.indeed.com/jobs?q={query}&l={location}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "location",
+        "type": "string",
+        "default": "",
+        "description": "City, state or postcode."
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 15,
+        "max": 50
+      }
+    ]
+  },
+  {
+    "id": "ipify/exit-ip",
+    "summary": "The public IP address this profile browses from.",
+    "domains": [
+      "api.ipify.org"
+    ],
+    "entry": "https://api.ipify.org/?format=json",
+    "needsSignIn": false,
+    "args": []
+  },
+  {
+    "id": "medium/tag",
+    "summary": "Recent stories under one tag.",
+    "domains": [
+      "medium.com"
+    ],
+    "entry": "https://medium.com/tag/{tag}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "tag",
+        "type": "string",
+        "required": true,
+        "description": "Tag slug, e.g. programming."
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 10,
+        "max": 25
+      }
+    ]
+  },
+  {
+    "id": "npm/package",
+    "summary": "Release metadata for one npm package.",
+    "domains": [
+      "registry.npmjs.org"
+    ],
+    "entry": "https://registry.npmjs.org/{name}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Package name. A scoped name works as @scope/name."
+      },
+      {
+        "name": "versions",
+        "type": "number",
+        "default": 5,
+        "max": 50
+      }
+    ]
+  },
+  {
+    "id": "pypi/package",
+    "summary": "Release metadata for one PyPI package.",
+    "domains": [
+      "pypi.org"
+    ],
+    "entry": "https://pypi.org/pypi/{name}/json",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "releases",
+        "type": "number",
+        "default": 5,
+        "max": 50,
+        "description": "How many recent versions to list."
+      }
+    ]
+  },
+  {
+    "id": "reddit/comments",
+    "summary": "Top-level comments on one post, by post id.",
+    "domains": [
+      "www.reddit.com"
+    ],
+    "entry": "https://www.reddit.com/",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "Post id, the part after /comments/ in the permalink."
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 25,
+        "max": 100
+      }
+    ]
+  },
+  {
+    "id": "reddit/hot",
+    "summary": "Hot posts from the front page or one subreddit.",
+    "domains": [
+      "www.reddit.com"
+    ],
+    "entry": "https://www.reddit.com/",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "subreddit",
+        "type": "string",
+        "description": "Subreddit name without the r/ prefix. Omit for the front page."
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 25,
+        "max": 100
+      }
+    ]
+  },
+  {
+    "id": "reddit/search",
+    "summary": "Search posts across Reddit or inside one subreddit.",
+    "domains": [
+      "www.reddit.com"
+    ],
+    "entry": "https://www.reddit.com/",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "subreddit",
+        "type": "string",
+        "description": "Restrict the search to this subreddit."
+      },
+      {
+        "name": "sort",
+        "type": "string",
+        "default": "relevance",
+        "description": "relevance, hot, top, new or comments."
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 25,
+        "max": 100
+      }
+    ]
+  },
+  {
+    "id": "walmart/search",
+    "summary": "Search results: title, price and rating.",
+    "domains": [
+      "www.walmart.com"
+    ],
+    "entry": "https://www.walmart.com/search?q={query}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 12,
+        "max": 40
+      }
+    ]
+  },
+  {
+    "id": "x/timeline",
+    "summary": "The home timeline of the account this profile is signed in to.",
+    "domains": [
+      "x.com",
+      "abs.twimg.com",
+      "api.x.com",
+      "pbs.twimg.com"
+    ],
+    "entry": "https://x.com/home",
+    "needsSignIn": true,
+    "args": [
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 20,
+        "max": 50
+      }
+    ]
+  },
+  {
+    "id": "yelp/search",
+    "summary": "Business search results: name, rating, review count and address.",
+    "domains": [
+      "www.yelp.com",
+      "s3-media0.fl.yelpcdn.com"
+    ],
+    "entry": "https://www.yelp.com/search?find_desc={query}&find_loc={location}",
+    "needsSignIn": false,
+    "args": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true,
+        "description": "What to look for, e.g. coffee."
+      },
+      {
+        "name": "location",
+        "type": "string",
+        "required": true,
+        "description": "Where, e.g. \"San Francisco, CA\"."
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "default": 10,
+        "max": 30
+      }
+    ]
+  }
+]

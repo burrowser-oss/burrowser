@@ -18,6 +18,7 @@ fn detects_captcha_frames() {
         "https://challenges.cloudflare.com/cdn-cgi/x",
         "https://www.google.com/recaptcha/api2/anchor",
         "https://newassets.hcaptcha.com/captcha",
+        "https://geo.captcha-delivery.com/captcha/?x=1",
         "https://client-api.arkoselabs.com/fc/gt2",
     ] {
         let s = PageSnapshot { frame_urls: vec!["about:blank".into(), u.into()], ..base() };

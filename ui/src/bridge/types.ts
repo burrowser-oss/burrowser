@@ -172,6 +172,30 @@ export interface IdentityView {
   agent?: string | null
   /** Its browser is running. */
   running?: boolean
+  sync?: SyncState
+}
+
+/** pending: changed here since the last upload; conflict: changed here and on another computer. */
+export type SyncState = 'off' | 'synced' | 'pending' | 'syncing' | 'conflict'
+
+export interface SyncStatus {
+  state: SyncState
+  syncedAt?: number | null
+  /** What went wrong the last time, until a sync works. */
+  problem?: CmdError | null
+}
+
+export type SyncChoice = 'thisComputer' | 'cloud'
+
+/** A profile in the account's cloud. */
+export interface CloudProfile {
+  syncId: string
+  name: string
+  size?: number | null
+  /** ISO time. */
+  uploadedAt?: string | null
+  /** Its id on this computer, when it is here. */
+  localId?: string | null
 }
 
 export type OpenedBy = { kind: 'person' } | { kind: 'agent'; name?: string | null }
@@ -399,7 +423,7 @@ export interface KernelCatalog {
   lastFallback?: { from: string; to: string; at: number } | null
 }
 
-export type AgentId = 'claude' | 'codex' | 'gemini' | 'cursor' | 'openclaw' | 'hermes' | 'claude-desktop' | 'opencode'
+export type AgentId = 'claude' | 'codex' | 'gemini' | 'cursor' | 'openclaw' | 'hermes' | 'claude-desktop' | 'opencode' | 'copilot' | 'grok' | 'qwen' | 'windsurf' | 'cline' | 'kiro'
 
 export interface AgentInfo {
   id: AgentId
@@ -410,7 +434,7 @@ export interface AgentInfo {
   version?: string
   connected: boolean
   connectable: boolean
-  chat: 'ready' | 'soon'
+  chat: 'ready' | 'external'
   note?: string
   /** What a chat with this agent cannot fully restrict or do; shown under the agent picker. */
   containmentNote?: string
@@ -489,6 +513,8 @@ export interface Events {
   /** An error from the tray or another background action, shown as a toast. */
   'bw://notice': { tone: 'error' | 'success'; title: string; body?: string }
   'bw://account': AccountState
+  /** The sync state of a profile changed; read it again. */
+  'bw://sync': { id: string }
   'bw://chat': { runId: string; event: ChatEvent }
   'bw://signin-error': CmdError
   /** A task or its runs changed; reload that task. */
@@ -522,8 +548,25 @@ export interface Api {
   createIdentity(profile: NewProfile): Promise<IdentityView[]>
   /** Imports profile files (.fpprofile); files that fail are reported, not thrown. */
   identitiesImport(paths: string[]): Promise<ImportReport>
+  /** Writes the profile, sign-ins and proxy password included, to one file (refused while it is open). */
+  identityExport(id: string, path: string): Promise<void>
+  /** Asks where to save; null when cancelled. */
+  pickSavePath(name: string): Promise<string | null>
+  syncStatus(id: string): Promise<SyncStatus>
+  /** Uploads the profile; on failure sync stays off. */
+  syncEnable(id: string): Promise<SyncStatus>
+  /** Removes the cloud copy; the profile stays on every computer that has it. */
+  syncDisable(id: string): Promise<SyncStatus>
+  syncNow(id: string): Promise<SyncStatus>
+  /** Ends a conflict: the chosen copy replaces the other one. */
+  syncResolve(id: string, keep: SyncChoice): Promise<SyncStatus>
+  cloudProfiles(): Promise<CloudProfile[]>
+  /** Puts a profile synced from another computer on this one. */
+  cloudAdd(syncId: string): Promise<IdentityView[]>
+  cloudRemove(syncId: string): Promise<void>
   renameIdentity(id: string, name: string): Promise<IdentityView[]>
-  deleteIdentity(id: string): Promise<IdentityView[]>
+  /** `cloudCopy`: its cloud copy too. When that fails nothing is deleted. */
+  deleteIdentity(id: string, cloudCopy: boolean): Promise<IdentityView[]>
   detectAgents(): Promise<AgentInfo[]>
   planConnect(id: AgentId): Promise<ConnectPlan>
   /** The same plan with tokens visible, on explicit request. */

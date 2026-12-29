@@ -1,13 +1,29 @@
 # Burrowser
 
-A real browser for your AI agents. Burrowser lives in the tray and gives every agent on your machine (Claude Code, Codex, OpenCode, Hermes and anything else that speaks MCP) a browser with a real identity: its own storage, its own fingerprint, its own proxy. The browser window stays hidden while the agent works and pops up only when a person is needed, for a sign-in, a CAPTCHA or a payment confirmation, then hides again.
+A real browser for your AI agents. Burrowser lives in the tray and gives every agent on your machine (Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor and anything else that speaks MCP) a browser with a real identity: its own storage, its own fingerprint, its own proxy. The browser window stays hidden while the agent works and pops up only when a person is needed, for a sign-in, a CAPTCHA or a payment confirmation, then hides again.
+
+![An agent opens a profile, asks the person to sign in, gets the browser back and finishes the job](design/readme/demo.gif)
+
+![The profiles screen with four running browsers, one of them waiting for a person](design/readme/profiles.png)
+
+Both pictures are the real interface running on sample data.
 
 ## How it works
 
 - Each identity is an isolated browser profile with a consistent, engine-level device fingerprint.
 - Agents connect over a local MCP server at `http://127.0.0.1:47800/mcp`, protected by a Bearer token. There is no exposed CDP endpoint.
 - When a page needs a person, the agent's tool call waits (up to 10 minutes) while Burrowser shows the window and a notification. Payments and posts are always handed to the person; Burrowser never clicks them for the agent.
+- For common reads on a few well-known sites (a GitHub repository, an npm or PyPI package, Hacker News and others) agents can run a ready-made, read-only recipe instead of working through the page.
 - The built-in chat runs an agent against a chosen set of identities, with a live view of the browser it is using.
+
+## Supported agents
+
+| Agent | Connects in one click | Chat inside Burrowser |
+| --- | --- | --- |
+| Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Grok Build, Qwen Code, OpenCode, OpenClaw, Hermes | Yes | Yes |
+| Claude Desktop, Cursor, Windsurf, Cline, Kiro, GitHub Copilot in VS Code | Yes | No, chat in the agent's own app |
+
+Any other MCP client works too: point it at the address above with the settings shown on the Agents screen.
 
 ## Repository layout
 

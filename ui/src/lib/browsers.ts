@@ -14,6 +14,16 @@ const AGENT_NAMES: Record<string, string> = {
   openclaw: 'OpenClaw',
   hermes: 'Hermes',
   opencode: 'OpenCode',
+  'gemini-cli-mcp-client': 'Gemini CLI',
+  copilot: 'GitHub Copilot',
+  'copilot-cli': 'GitHub Copilot',
+  grok: 'Grok Build',
+  'grok-shell-burrowser': 'Grok Build',
+  qwen: 'Qwen Code',
+  'qwen-cli-mcp-client-burrowser': 'Qwen Code',
+  windsurf: 'Windsurf',
+  cline: 'Cline',
+  kiro: 'Kiro',
 }
 
 /** MCP client names ("claude-code") as people know them ("Claude Code"). */

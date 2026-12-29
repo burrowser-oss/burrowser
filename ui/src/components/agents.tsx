@@ -6,8 +6,11 @@ import { shortPath } from '../lib/paths'
 import { useI18n, type T } from '../i18n'
 import { Dialog, Skeleton } from './ui'
 
+/** Agents that are apps with a window, not command-line programs. */
+const APPS: AgentInfo['id'][] = ['cursor', 'claude-desktop', 'windsurf', 'kiro']
+
 export function AgentGlyph({ agent, large }: { agent: Pick<AgentInfo, 'id' | 'installed'>; large?: boolean }) {
-  const Icon = agent.id === 'cursor' || agent.id === 'claude-desktop' ? AppWindow : Terminal
+  const Icon = APPS.includes(agent.id) ? AppWindow : Terminal
   return (
     <span className={large ? `agent-glyph agent-glyph--lg${agent.installed ? ' is-on' : ''}` : 'agent-glyph'} aria-hidden="true">
       <Icon />
@@ -45,7 +48,7 @@ export function AgentRow({ agent, onConnect, recommended }: { agent: AgentInfo; 
       <div className="grow">
         <div className="list__name row" style={{ gap: 8 }}>
           {agent.name}
-          {agent.installed && agent.chat === 'soon' && agent.connectable && <span className="agent-soon">{t('agents.chatSoon')}</span>}
+          {agent.installed && agent.chat === 'external' && agent.connectable && <span className="agent-soon">{t('agents.chatOwnApp')}</span>}
         </div>
         <div className="list__meta" title={agent.note ?? undefined}>
           {agent.note && agent.installed ? agent.note : meta(agent, t)}

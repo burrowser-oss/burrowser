@@ -19,10 +19,22 @@ pub enum AgentId {
     ClaudeDesktop,
     #[serde(rename = "opencode")]
     OpenCode,
+    #[serde(rename = "copilot")]
+    Copilot,
+    #[serde(rename = "grok")]
+    Grok,
+    #[serde(rename = "qwen")]
+    Qwen,
+    #[serde(rename = "windsurf")]
+    Windsurf,
+    #[serde(rename = "cline")]
+    Cline,
+    #[serde(rename = "kiro")]
+    Kiro,
 }
 
 impl AgentId {
-    pub const ALL: [AgentId; 8] = [
+    pub const ALL: [AgentId; 14] = [
         AgentId::Claude,
         AgentId::Codex,
         AgentId::Gemini,
@@ -31,6 +43,12 @@ impl AgentId {
         AgentId::Hermes,
         AgentId::ClaudeDesktop,
         AgentId::OpenCode,
+        AgentId::Copilot,
+        AgentId::Grok,
+        AgentId::Qwen,
+        AgentId::Windsurf,
+        AgentId::Cline,
+        AgentId::Kiro,
     ];
 
     pub fn name(self) -> &'static str {
@@ -43,17 +61,23 @@ impl AgentId {
             AgentId::Hermes => "Hermes",
             AgentId::ClaudeDesktop => "Claude Desktop",
             AgentId::OpenCode => "OpenCode",
+            AgentId::Copilot => "GitHub Copilot",
+            AgentId::Grok => "Grok Build",
+            AgentId::Qwen => "Qwen Code",
+            AgentId::Windsurf => "Windsurf",
+            AgentId::Cline => "Cline",
+            AgentId::Kiro => "Kiro",
         }
     }
 }
 
-/// Whether Burrowser can drive conversations with this agent yet.
+/// Whether Burrowser can drive conversations with this agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChatSupport {
     Ready,
-    /// Detected and connectable through MCP; chatting from Burrowser comes later.
-    Soon,
+    /// Connectable through MCP; the conversation happens in the agent's own app.
+    External,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -462,10 +462,25 @@ pub enum CoreEvent {
     HandoffStarted { notice: HandoffNotice },
     HandoffEnded { session_id: String, result: Option<HandoffResult>, error: Option<String> },
     Log { level: LogLevel, message: String },
+    /// The sync state of a profile changed (see `Core::sync_status`).
+    SyncChanged { identity: String },
     /// A browser download ended. `run`: the key of the conversation run that used the browser
     /// when the download began (see `mcp::run_key`); None for the person or an external agent.
     /// `path`: where Chromium saved it (for a canceled one, where it would have).
     Download { session_id: String, run: Option<String>, path: std::path::PathBuf, state: DownloadState },
+}
+
+/// A profile in the account's cloud.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudProfile {
+    pub sync_id: String,
+    pub name: String,
+    /// Bytes; None when nothing was uploaded yet.
+    pub size: Option<u64>,
+    pub uploaded_at: Option<String>,
+    /// Its id here, when this computer has it.
+    pub local_id: Option<String>,
 }
 
 /// How a browser download ended.

@@ -16,7 +16,7 @@ export function HandoffBanner({ h, queued, onDetails }: { h: HandoffView; queued
   return (
     <section className="handoff-banner" role="region" aria-live="assertive" aria-label={t('handoff.banner.label')}>
       <Mascot state="needs" className="handoff-banner__mascot" />
-      <div style={{ minWidth: 0 }}>
+      <div className="handoff-banner__body" style={{ minWidth: 0 }}>
         <button className="link-btn handoff-banner__title" style={{ color: 'inherit', textDecoration: 'none', textAlign: 'left' }} onClick={onDetails}>
           {h.title}
         </button>

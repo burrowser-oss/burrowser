@@ -7,6 +7,9 @@ use crate::types::{mask_tokens, AgentError, AgentId, AgentInfo, ConnectPlan, Con
 use serde_json::{json, Value};
 use std::path::Path;
 
+/// Starts Burrowser as a stdio MCP server that passes everything on to the running app.
+pub const BRIDGE_ARG: &str = "--mcp-bridge";
+
 /// Runs external commands; faked in tests.
 pub trait CommandRunner {
     /// Returns Err(detail) when the command could not run or exited non-zero.
@@ -33,8 +36,9 @@ impl CommandRunner for RealRunner {
     }
 }
 
-/// Codex `config.toml`: `[mcp_servers.burrowser]` with `url` and a static `http_headers` table.
-pub fn codex_toml(before: &str, ep: &McpEndpoint) -> Result<String, String> {
+/// `[mcp_servers.burrowser]` with `url` and a static header table: `http_headers` in Codex's
+/// `config.toml`, `headers` in Grok Build's.
+pub fn toml_entry(before: &str, headers_key: &str, ep: &McpEndpoint) -> Result<String, String> {
     use toml_edit::{value, DocumentMut, InlineTable, Item, Table};
     let mut doc: DocumentMut = before.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
     if doc.get("mcp_servers").is_none() {
@@ -47,7 +51,7 @@ pub fn codex_toml(before: &str, ep: &McpEndpoint) -> Result<String, String> {
     entry.insert("url", value(ep.url.as_str()));
     let mut headers = InlineTable::new();
     headers.insert("Authorization", ep.bearer().into());
-    entry.insert("http_headers", value(headers));
+    entry.insert(headers_key, value(headers));
     servers.insert("burrowser", Item::Table(entry));
     let mut out = doc.to_string();
     if !out.ends_with('\n') {
@@ -218,15 +222,8 @@ pub fn plan(info: &AgentInfo, env: &HostEnv, probe: &dyn Probe, ep: &McpEndpoint
             // OpenClaw documents only its CLI for MCP servers.
             vec![ConnectStep::Command { display: shown(&set, "openclaw"), argv: set, undo: None }]
         }
-        AgentId::Codex => vec![file(codex_toml(&before, ep).map_err(|e| unparseable("TOML", e))?)],
-        AgentId::Gemini => {
-            let entry = json!({ "httpUrl": ep.url, "headers": { "Authorization": ep.bearer() } });
-            vec![file(json_entry(&before, "mcpServers", entry).map_err(|e| unparseable("JSON", e))?)]
-        }
-        AgentId::Cursor => {
-            let entry = json!({ "url": ep.url, "headers": { "Authorization": ep.bearer() } });
-            vec![file(json_entry(&before, "mcpServers", entry).map_err(|e| unparseable("JSON", e))?)]
-        }
+        AgentId::Codex => vec![file(toml_entry(&before, "http_headers", ep).map_err(|e| unparseable("TOML", e))?)],
+        AgentId::Grok => vec![file(toml_entry(&before, "headers", ep).map_err(|e| unparseable("TOML", e))?)],
         AgentId::Hermes => vec![file(hermes_yaml(&before, ep).map_err(|e| unparseable("YAML", e))?)],
         AgentId::OpenCode => {
             // OpenCode 1.x shape: `mcp.<name>` with `type: remote`. `oauth: false` stops it from
@@ -241,7 +238,24 @@ pub fn plan(info: &AgentInfo, env: &HostEnv, probe: &dyn Probe, ep: &McpEndpoint
             });
             vec![file(json_entry(&before, "mcp", entry).map_err(|e| unparseable("JSON", e))?)]
         }
-        AgentId::ClaudeDesktop => return Err(AgentError::NotConnectable(name)),
+        // the rest keep a JSON file with `mcpServers`
+        id => {
+            let headers = json!({ "Authorization": ep.bearer() });
+            let entry = match id {
+                AgentId::Gemini | AgentId::Qwen => json!({ "httpUrl": ep.url, "headers": headers }),
+                AgentId::Copilot => json!({ "type": "http", "url": ep.url, "headers": headers, "tools": ["*"] }),
+                AgentId::Windsurf => json!({ "serverUrl": ep.url, "headers": headers }),
+                AgentId::Cline => json!({ "type": "streamableHttp", "url": ep.url, "headers": headers }),
+                // Its config file can only start local programs, so it starts Burrowser as a bridge
+                // to the running app. The bridge reads the token itself; none is written here.
+                AgentId::ClaudeDesktop => {
+                    let app = env.app.as_ref().ok_or(AgentError::NotConnectable(name))?;
+                    json!({ "command": app.display().to_string(), "args": [BRIDGE_ARG] })
+                }
+                _ => json!({ "url": ep.url, "headers": headers }),
+            };
+            vec![file(json_entry(&before, "mcpServers", entry).map_err(|e| unparseable("JSON", e))?)]
+        }
     };
     Ok(ConnectPlan::new(info.id, steps, ep.token.clone()))
 }
@@ -392,7 +406,7 @@ mod tests {
 
     #[test]
     fn codex_adds_a_section_to_an_empty_file() {
-        let out = codex_toml("", &ep()).unwrap();
+        let out = toml_entry("", "http_headers", &ep()).unwrap();
         assert_eq!(
             out,
             "[mcp_servers.burrowser]\nurl = \"http://127.0.0.1:47800/mcp\"\nhttp_headers = { Authorization = \"Bearer t0k\" }\n"
@@ -402,7 +416,7 @@ mod tests {
     #[test]
     fn codex_keeps_other_settings_and_replaces_an_old_entry() {
         let before = "# my settings\nmodel = \"o4\"\n\n[mcp_servers.burrowser]\nurl = \"http://old\"\nbearer_token_env_var = \"X\"\n\n[mcp_servers.other]\ncommand = \"x\"\n";
-        let out = codex_toml(before, &ep()).unwrap();
+        let out = toml_entry(before, "http_headers", &ep()).unwrap();
         assert!(out.starts_with("# my settings\nmodel = \"o4\"\n"));
         assert!(out.contains("[mcp_servers.other]\ncommand = \"x\"\n"));
         assert!(!out.contains("http://old"));
@@ -414,7 +428,7 @@ mod tests {
 
     #[test]
     fn codex_refuses_broken_toml() {
-        assert!(codex_toml("[[[nope", &ep()).is_err());
+        assert!(toml_entry("[[[nope", "http_headers", &ep()).is_err());
     }
 
     #[test]
@@ -609,7 +623,54 @@ mod tests {
     #[test]
     fn refuses_agents_that_are_missing_or_not_connectable() {
         assert!(matches!(plan_for(&FakeFs::default(), AgentId::Codex), Err(AgentError::NotInstalled(_))));
-        assert!(matches!(plan_for(&installed_env(), AgentId::ClaudeDesktop), Err(AgentError::NotConnectable(_))));
+    }
+
+    fn file_entry(fs: &FakeFs, id: AgentId, at: &str) -> Value {
+        let p = plan_for(fs, id).unwrap();
+        let ConnectStep::File { path, after, .. } = &p.steps[0] else { panic!() };
+        assert_eq!(path, at);
+        serde_json::from_str::<Value>(after).unwrap()["mcpServers"]["burrowser"].clone()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn claude_desktop_starts_burrowser_as_its_bridge_and_gets_no_token() {
+        let at = "/Users/me/Library/Application Support/Claude/claude_desktop_config.json";
+        let entry = file_entry(&installed_env(), AgentId::ClaudeDesktop, at);
+        assert_eq!(entry, json!({ "command": "/Applications/Burrowser.app/Contents/MacOS/burrowser", "args": ["--mcp-bridge"] }));
+        // where Burrowser runs from is unknown: nothing useful can be written
+        let mut env = mac_env();
+        let info = detect(&env, &installed_env()).into_iter().find(|a| a.id == AgentId::ClaudeDesktop).unwrap();
+        env.app = None;
+        assert!(matches!(plan(&info, &env, &installed_env(), &ep()), Err(AgentError::NotConnectable(_))));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_newer_agents_get_the_entry_their_own_docs_describe() {
+        let fs = FakeFs::default()
+            .file("/usr/bin/copilot", "")
+            .file("/usr/bin/qwen", "")
+            .file("/usr/bin/cline", "")
+            .file("/usr/bin/grok", "")
+            .dir("/Applications/Windsurf.app")
+            .dir("/Applications/Kiro.app");
+        let (url, headers) = ("http://127.0.0.1:47800/mcp", json!({ "Authorization": "Bearer t0k" }));
+        assert_eq!(
+            file_entry(&fs, AgentId::Copilot, "/Users/me/.copilot/mcp-config.json"),
+            json!({ "type": "http", "url": url, "headers": headers, "tools": ["*"] })
+        );
+        assert_eq!(file_entry(&fs, AgentId::Qwen, "/Users/me/.qwen/settings.json"), json!({ "httpUrl": url, "headers": headers }));
+        assert_eq!(file_entry(&fs, AgentId::Windsurf, "/Users/me/.config/devin/mcp_config.json"), json!({ "serverUrl": url, "headers": headers }));
+        assert_eq!(
+            file_entry(&fs, AgentId::Cline, "/Users/me/.cline/data/settings/cline_mcp_settings.json"),
+            json!({ "type": "streamableHttp", "url": url, "headers": headers })
+        );
+        assert_eq!(file_entry(&fs, AgentId::Kiro, "/Users/me/.kiro/settings/mcp.json"), json!({ "url": url, "headers": headers }));
+        let p = plan_for(&fs, AgentId::Grok).unwrap();
+        let ConnectStep::File { path, after, .. } = &p.steps[0] else { panic!() };
+        assert_eq!(path, "/Users/me/.grok/config.toml");
+        assert_eq!(after, "[mcp_servers.burrowser]\nurl = \"http://127.0.0.1:47800/mcp\"\nheaders = { Authorization = \"Bearer t0k\" }\n");
     }
 
     #[test]

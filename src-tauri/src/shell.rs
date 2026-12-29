@@ -1,6 +1,6 @@
 //! Shell state shared by commands, the tray, the toast window and background tasks.
 
-use crate::account::{normalize_key, AccountClient, AccountError, AccountState, EngineTokenCache, Fetch};
+use crate::account::{after_check, normalize_key, AccountClient, AccountError, AccountState, EngineTokenCache, Fetch};
 use crate::copy::{handoff_view, tray_status, HandoffView};
 use crate::handback::{Ended, HandoffTracker};
 use crate::i18n::tr;
@@ -22,6 +22,8 @@ use tauri::{AppHandle, Emitter};
 pub const EV_STATE: &str = "bw://state";
 pub const EV_IDENTITIES: &str = "bw://identities";
 pub const EV_BROWSERS: &str = "bw://browsers";
+/// The sync state of one profile changed: `{ id }`.
+pub const EV_SYNC: &str = "bw://sync";
 /// A message for the main window's toasts (errors from the tray and other background actions).
 pub const EV_NOTICE: &str = "bw://notice";
 pub const EV_ACCOUNT: &str = "bw://account";
@@ -127,6 +129,10 @@ pub struct Shell {
     pub account: Mutex<AccountState>,
     pub client: AccountClient,
     pub license: Arc<EngineTokenCache>,
+    /// The key in use, kept so a plan check does not read the keychain again.
+    pub signed_key: Mutex<Option<String>>,
+    /// When the plan was last checked with the server.
+    pub plan_checked: Mutex<Option<std::time::Instant>>,
     pub runs: Mutex<HashMap<String, Stopper>>,
     /// run id -> agent and the identities it opened, for the runs in progress
     pub agents: Mutex<HashMap<String, RunInfo>>,
@@ -289,7 +295,11 @@ impl Shell {
         let handoff = self.core.active_handoff();
         let agents = agents_by_identity(&self.agents.lock().unwrap());
         let crashed = self.crashed.lock().unwrap().clone();
-        Ok(identity_views(Inputs { identities: &ids, sessions: &sessions, handoff: handoff.as_ref(), agents: &agents, crashed: &crashed }))
+        let mut views = identity_views(Inputs { identities: &ids, sessions: &sessions, handoff: handoff.as_ref(), agents: &agents, crashed: &crashed });
+        for v in &mut views {
+            v.sync = self.core.sync_status(&v.id).state;
+        }
+        Ok(views)
     }
 
     /// "Open the window": during this browser's handoff it is the handoff's own action.
@@ -394,6 +404,7 @@ impl Shell {
     }
 
     async fn arm_license(&self, key: &str) {
+        *self.signed_key.lock().unwrap() = Some(key.to_string());
         let client = self.client.clone();
         let server = self.server();
         let key = key.to_string();
@@ -402,6 +413,37 @@ impl Shell {
             Box::pin(async move { c.engine_token(&s, &k).await })
         });
         self.license.set_fetch(Some(fetch)).await;
+    }
+
+    async fn disarm_license(&self) {
+        *self.signed_key.lock().unwrap() = None;
+        self.license.set_fetch(None).await;
+    }
+
+    /// Asks the server for the plan again, so one bought while the app runs counts at once.
+    /// Does nothing when signed out or checked within `min_gap`; a failed check changes nothing.
+    pub async fn check_plan(&self, min_gap: std::time::Duration) {
+        let Some(key) = self.signed_key.lock().unwrap().clone() else { return };
+        {
+            let mut last = self.plan_checked.lock().unwrap();
+            if last.is_some_and(|t| t.elapsed() < min_gap) {
+                return;
+            }
+            *last = Some(std::time::Instant::now());
+        }
+        let Ok(fresh) = self.client.account(&self.server(), &key).await else { return };
+        let checked = after_check(&self.account_state(), &fresh);
+        if checked.new_plan {
+            self.license.drop_cached().await;
+        }
+        if let Some(st) = checked.state {
+            {
+                let mut s = self.settings.lock().unwrap();
+                s.account_cache = Some(fresh);
+                let _ = settings::save(&self.data_dir, &s);
+            }
+            self.set_account(st);
+        }
     }
 
     /// Verifies a key, stores it in the keychain and signs in.
@@ -467,7 +509,7 @@ impl Shell {
         }
         *self.pending_link.lock().unwrap() = None;
         crate::secrets::clear_key();
-        self.license.set_fetch(None).await;
+        self.disarm_license().await;
         self.set_account(AccountState::Out);
         Ok(true)
     }
@@ -519,7 +561,7 @@ impl Shell {
     /// Browsers that are running keep running; the next one to start asks for sign-in again.
     pub async fn sign_out(&self) -> AccountState {
         crate::secrets::clear_key();
-        self.license.set_fetch(None).await;
+        self.disarm_license().await;
         {
             let mut s = self.settings.lock().unwrap();
             s.account_cache = None;

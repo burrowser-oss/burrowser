@@ -48,6 +48,27 @@ pub enum AccountState {
     },
 }
 
+/// What a repeated account check means for the app (see [`after_check`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checked {
+    /// The state to show, when it differs from the current one.
+    pub state: Option<AccountState>,
+    /// The plan changed, so the cached engine license carries the old browser limit.
+    pub new_plan: bool,
+}
+
+/// Compares the server's answer with the account the app is signed in to. An answer about
+/// another account (signed out or switched while the check ran) changes nothing.
+pub fn after_check(current: &AccountState, fresh: &AccountInfo) -> Checked {
+    match current {
+        AccountState::In { account, offline } if account.user.id == fresh.user.id => Checked {
+            state: (*offline || account != fresh).then(|| AccountState::In { account: fresh.clone(), offline: false }),
+            new_plan: account.plan != fresh.plan,
+        },
+        _ => Checked { state: None, new_plan: false },
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountError {
@@ -253,6 +274,11 @@ impl EngineTokenCache {
         *self.cached.lock().await = None;
     }
 
+    /// Forgets the cached token, so the next browser starts with a license for the current plan.
+    pub async fn drop_cached(&self) {
+        *self.cached.lock().await = None;
+    }
+
     /// "env" (FP_LICENSE), "account" (signed in) or "none".
     pub fn source(&self) -> &'static str {
         if self.env_override.is_some() {
@@ -398,5 +424,34 @@ mod tests {
         cache.set_fetch(Some(fetch)).await;
         assert!(cache.token().await.is_err());
         assert_eq!(cache.token().await.unwrap(), "ok");
+    }
+
+    #[tokio::test]
+    async fn a_dropped_token_is_fetched_again_and_stays_signed_in() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let cache = EngineTokenCache::new(None, Arc::new(|| 0));
+        cache.set_fetch(Some(counting(Arc::new(AtomicI64::new(0)), calls.clone()))).await;
+        assert_eq!(cache.token().await.unwrap(), "t0");
+        cache.drop_cached().await;
+        assert_eq!(cache.source(), "account");
+        assert_eq!(cache.token().await.unwrap(), "t1");
+    }
+
+    fn info(id: &str, plan: &str, max: u32) -> AccountInfo {
+        AccountInfo { user: User { id: id.into(), email: "a@b.c".into() }, plan: Plan { name: plan.into(), max_concurrent_browsers: max } }
+    }
+
+    #[test]
+    fn a_plan_check_tells_what_changed() {
+        let free = AccountState::In { account: info("u", "Free", 1), offline: false };
+        let pro = info("u", "Pro", 20);
+        assert_eq!(after_check(&free, &pro), Checked { state: Some(AccountState::In { account: pro.clone(), offline: false }), new_plan: true });
+        assert_eq!(after_check(&free, &info("u", "Free", 1)), Checked { state: None, new_plan: false });
+        // back online with the same plan: shown, but the license is still right
+        let offline = AccountState::In { account: info("u", "Free", 1), offline: true };
+        assert_eq!(after_check(&offline, &info("u", "Free", 1)), Checked { state: Some(free.clone()), new_plan: false });
+        // signed out or switched account while the check ran: its answer is about someone else
+        assert_eq!(after_check(&AccountState::Out, &pro), Checked { state: None, new_plan: false });
+        assert_eq!(after_check(&free, &info("other", "Pro", 20)), Checked { state: None, new_plan: false });
     }
 }

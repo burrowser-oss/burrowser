@@ -34,10 +34,18 @@ struct FakePage {
     clicks: AtomicUsize,
     fills: AtomicUsize,
     log: Arc<Mutex<Vec<String>>>,
+    /// Scripts run by `run_script`, which answers with `{ "ran": true }`.
+    scripts: Mutex<Vec<String>>,
+    /// Where `goto` ends up instead of the url asked for.
+    redirect: Mutex<Option<String>>,
 }
 
 #[async_trait]
 impl McpPage for FakePage {
+    async fn run_script(&self, script: &str) -> Result<Value> {
+        self.scripts.lock().unwrap().push(script.into());
+        Ok(json!({ "ran": true }))
+    }
     async fn url(&self) -> Result<String> {
         Ok(self.current.lock().unwrap().clone())
     }
@@ -48,8 +56,12 @@ impl McpPage for FakePage {
         }
     }
     async fn goto(&self, url: &str) -> Result<()> {
-        *self.current.lock().unwrap() = url.to_string();
+        *self.current.lock().unwrap() = self.redirect.lock().unwrap().clone().unwrap_or_else(|| url.to_string());
         Ok(())
+    }
+    async fn goto_document(&self, url: &str) -> Result<()> {
+        self.log.lock().unwrap().push("document".into());
+        self.goto(url).await
     }
     async fn click(&self, _s: &str) -> Result<()> {
         self.clicks.fetch_add(1, Ordering::SeqCst);
@@ -160,7 +172,7 @@ impl McpSessions for FakeSessions {
                 title_err: Mutex::new(None),
                 clicks: AtomicUsize::new(0),
                 fills: AtomicUsize::new(0),
-                log: self.log.clone(),
+                log: self.log.clone(), scripts: Default::default(), redirect: Default::default() 
             }),
         });
         map.insert(id, s.clone());
@@ -355,14 +367,14 @@ async fn other_paths_are_404_and_get_is_405_after_auth() {
 }
 
 #[tokio::test]
-async fn lists_exactly_the_nine_tools() {
+async fn lists_exactly_its_tools() {
     let d = setup(vec![], None);
     let srv = start(&d, None).await;
     let (c, _) = connect(&srv.url).await;
     let mut names: Vec<String> = c.list_all_tools().await.unwrap().into_iter().map(|t| t.name.to_string()).collect();
     names.sort();
     let mut want =
-        vec!["click", "close_profile", "fill", "list_profiles", "navigate", "open_profile", "read_page", "request_human", "screenshot"];
+        vec!["click", "close_profile", "fill", "list_profiles", "navigate", "open_profile", "read_page", "request_human", "screenshot", "list_recipes", "run_recipe"];
     want.sort();
     assert_eq!(names, want);
     assert_eq!(c.peer_info().unwrap().server_info.as_ref().unwrap().name, "burrowser");
@@ -415,7 +427,7 @@ async fn returns_an_mcp_error_result_when_the_handoff_fails_and_keeps_serving() 
         .unwrap();
     assert_eq!(r.is_error, Some(true));
     assert!(r.content[0].as_text().unwrap().text.contains("boom"));
-    assert_eq!(c.list_all_tools().await.unwrap().len(), 9);
+    assert_eq!(c.list_all_tools().await.unwrap().len(), 11);
     c.cancel().await.unwrap();
     srv.close().await;
 }
@@ -1392,11 +1404,11 @@ async fn permission_prompt_is_listed_only_for_run_tokens() {
     let (_d, srv) = start_asking(&a, None).await;
     let (main, _) = connect(&srv.url).await;
     let names: Vec<String> = main.list_all_tools().await.unwrap().into_iter().map(|t| t.name.to_string()).collect();
-    assert_eq!(names.len(), 9);
+    assert_eq!(names.len(), 11);
     assert!(!names.iter().any(|n| n == "permission_prompt"));
     let (run, _) = connect_as(&srv.url, RUN).await;
     let tools = run.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 12);
     let t = tools.iter().find(|t| t.name == "permission_prompt").expect("listed for a run");
     let props = t.input_schema.get("properties").unwrap();
     for k in ["tool_name", "input", "tool_use_id"] {
@@ -1562,4 +1574,181 @@ async fn a_silent_permission_wait_longer_than_the_keep_alive_still_gets_its_answ
     let gone = c.call("list_profiles", json!({})).await;
     assert!(matches!(gone, Ok(None) | Err(_)), "{gone:?}");
     srv.close().await;
+}
+
+// ---- recipes ----
+
+#[tokio::test]
+async fn recipes_are_listed_with_what_they_take() {
+    let d = setup(vec![], None);
+    let srv = start(&d, None).await;
+    let (c, _) = connect(&srv.url).await;
+    let b = body(&c.call_tool(call("list_recipes", json!({ "site": "reddit" }))).await.unwrap());
+    let l = b["recipes"].as_array().unwrap();
+    assert_eq!(l.len(), 3);
+    let search = l.iter().find(|r| r["id"] == "reddit/search").unwrap();
+    assert!(search["summary"].is_string());
+    assert!(search["args"].as_array().unwrap().iter().any(|a| a["name"] == "query" && a["required"] == true));
+    c.cancel().await.unwrap();
+    srv.close().await;
+}
+
+#[tokio::test]
+async fn a_recipe_opens_its_page_and_returns_its_data() {
+    let d = setup(vec![], None);
+    let srv = start(&d, None).await;
+    let (c, _) = connect(&srv.url).await;
+    let sid = open(&c, "alice").await;
+    let r = c.call_tool(call("run_recipe", json!({ "sessionId": sid, "recipe": "reddit/hot", "args": { "limit": 3 } }))).await.unwrap();
+    let b = body(&r);
+    assert_eq!(b["recipe"], "reddit/hot");
+    assert_eq!(b["data"], json!({ "ran": true }));
+    let page = d.sessions.map.lock().unwrap()[&sid].page.clone();
+    assert_eq!(*page.current.lock().unwrap(), "https://www.reddit.com/");
+    // It waits for the document only: heavy sites keep loading for a long time.
+    assert!(page.log.lock().unwrap().contains(&"document".to_string()));
+    let scripts = page.scripts.lock().unwrap().clone();
+    assert_eq!(scripts.len(), 1);
+    assert!(scripts[0].contains(r#""limit":3"#));
+
+    // Wrong arguments are refused before anything is opened.
+    *page.current.lock().unwrap() = "about:blank".into();
+    let bad = c.call_tool(call("run_recipe", json!({ "sessionId": sid, "recipe": "reddit/hot", "args": { "limti": 3 } }))).await.unwrap();
+    assert_eq!(bad.is_error, Some(true));
+    assert_eq!(*page.current.lock().unwrap(), "about:blank");
+    c.cancel().await.unwrap();
+    srv.close().await;
+}
+
+#[tokio::test]
+async fn a_recipe_does_not_run_on_another_site_than_its_own() {
+    let d = setup(vec![], None);
+    let srv = start(&d, None).await;
+    let (c, _) = connect(&srv.url).await;
+    let sid = open(&c, "alice").await;
+    let page = d.sessions.map.lock().unwrap()[&sid].page.clone();
+    *page.redirect.lock().unwrap() = Some("https://consent.example.com/x".into());
+    let r = c.call_tool(call("run_recipe", json!({ "sessionId": sid, "recipe": "reddit/hot" }))).await.unwrap();
+    assert_eq!(r.is_error, Some(true));
+    assert!(r.content[0].as_text().unwrap().text.contains("consent.example.com"));
+    assert!(page.scripts.lock().unwrap().is_empty());
+    c.cancel().await.unwrap();
+    srv.close().await;
+}
+
+#[tokio::test]
+async fn a_captcha_on_a_recipes_page_goes_to_the_person_first() {
+    for (result, ran) in [(HandoffResult::Resolved, 1), (HandoffResult::Timeout, 0)] {
+        let imp: RunImpl = Arc::new(move || async move { Ok(result) }.boxed());
+        let d = setup(vec![Some(HandoffKind::Captcha)], Some(imp));
+        let srv = start(&d, None).await;
+        let (c, _) = connect(&srv.url).await;
+        let sid = open(&c, "alice").await;
+        let r = c.call_tool(call("run_recipe", json!({ "sessionId": sid, "recipe": "reddit/hot" }))).await.unwrap();
+        assert_eq!(body(&r)["handoff"]["result"], result.as_str());
+        assert_eq!(d.handoff.calls.lock().unwrap().len(), 1);
+        let page = d.sessions.map.lock().unwrap()[&sid].page.clone();
+        assert_eq!(page.scripts.lock().unwrap().len(), ran);
+        c.cancel().await.unwrap();
+        srv.close().await;
+    }
+}
+
+// The stdio bridge, for apps that can only start a local program.
+
+struct Bridge {
+    input: tokio::io::WriteHalf<tokio::io::DuplexStream>,
+    output: tokio::io::Lines<tokio::io::BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>>,
+}
+
+impl Bridge {
+    fn start(url: String, token: Option<&str>, wait: Duration) -> Self {
+        use tokio::io::AsyncBufReadExt;
+        let (ours, theirs) = tokio::io::duplex(1 << 20);
+        let token = token.map(str::to_string);
+        let (r, w) = tokio::io::split(theirs);
+        tokio::spawn(burrowser_core::bridge::run(url, move || token.clone(), wait, tokio::io::BufReader::new(r), w));
+        let (r, w) = tokio::io::split(ours);
+        Self { input: w, output: tokio::io::BufReader::new(r).lines() }
+    }
+    async fn send(&mut self, v: Value) {
+        use tokio::io::AsyncWriteExt;
+        self.input.write_all(format!("{v}\n").as_bytes()).await.unwrap();
+    }
+    /// The answer to `id`; anything else on the way (progress) is skipped.
+    async fn answer(&mut self, id: u64) -> Value {
+        loop {
+            let line = tokio::time::timeout(Duration::from_secs(10), self.output.next_line()).await.expect("an answer").unwrap().expect("open");
+            let v: Value = serde_json::from_str(&line).unwrap();
+            if v["id"] == json!(id) {
+                return v;
+            }
+        }
+    }
+    async fn hello(&mut self) -> Value {
+        self.send(serde_json::from_str(INIT_BODY).unwrap()).await;
+        let r = self.answer(1).await;
+        self.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+        r
+    }
+}
+
+fn tool_call(id: u64, name: &str, args: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": args } })
+}
+
+#[tokio::test]
+async fn the_bridge_passes_tools_and_calls_through() {
+    let d = setup(vec![None], None);
+    let h = start(&d, None).await;
+    let mut b = Bridge::start(h.url.clone(), Some(TOKEN), Duration::from_secs(2));
+    assert!(b.hello().await["result"]["serverInfo"]["name"].is_string());
+    b.send(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+    assert_eq!(b.answer(2).await["result"]["tools"].as_array().unwrap().len(), burrowser_core::mcp::TOOL_NAMES.len());
+    b.send(tool_call(3, "open_profile", json!({ "profile": "Work" }))).await;
+    let r = b.answer(3).await;
+    assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("sessionId"), "{r}");
+    h.close().await;
+}
+
+#[tokio::test]
+async fn a_long_call_does_not_hold_up_the_next_one() {
+    let d = setup(vec![Some(HandoffKind::Captcha)], Some(slow_handoff(1500)));
+    let h = start(&d, None).await;
+    let mut b = Bridge::start(h.url.clone(), Some(TOKEN), Duration::from_secs(2));
+    b.hello().await;
+    b.send(tool_call(2, "open_profile", json!({ "profile": "Work" }))).await;
+    let opened: Value = serde_json::from_str(b.answer(2).await["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    b.send(tool_call(3, "request_human", json!({ "sessionId": opened["sessionId"], "reason": "sign in" }))).await;
+    b.send(json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/list" })).await;
+    let line = b.output.next_line().await.unwrap().unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["id"], 4);
+    assert!(b.answer(3).await["result"].is_object());
+    h.close().await;
+}
+
+#[tokio::test]
+async fn the_bridge_opens_a_new_session_after_burrowser_was_restarted() {
+    let d = setup(vec![None], None);
+    let h = start(&d, None).await;
+    let port = h.port;
+    let mut b = Bridge::start(h.url.clone(), Some(TOKEN), Duration::from_secs(5));
+    b.hello().await;
+    h.close().await;
+    let mut o = McpServerOptions::new(port, TOKEN.into(), d.sessions.clone(), d.handoff.clone());
+    o.probe = Some(d.probe.clone());
+    let h = start_mcp_server(o).await.unwrap();
+    b.send(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+    assert!(b.answer(2).await["result"]["tools"].is_array());
+    h.close().await;
+}
+
+#[tokio::test]
+async fn the_bridge_says_when_burrowser_is_not_running_or_was_never_set_up() {
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let mut b = Bridge::start(format!("http://127.0.0.1:{free}/mcp"), Some(TOKEN), Duration::from_millis(300));
+    let r = b.hello().await;
+    assert!(r["error"]["message"].as_str().unwrap().contains("Burrowser is not running"), "{r}");
+    let mut b = Bridge::start(format!("http://127.0.0.1:{free}/mcp"), None, Duration::from_millis(300));
+    assert!(b.hello().await["error"]["message"].as_str().unwrap().contains("Burrowser is not running"));
 }

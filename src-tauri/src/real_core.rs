@@ -113,6 +113,7 @@ impl RealCore {
         cfg.approvals = o.approvals;
         cfg.download_dir = o.download_dir;
         if let Some(account) = o.device_account {
+            cfg.sync = Some(Arc::new(bc::engine::cloud::CloudClient::new(account.clone())));
             let library = bc::engine::devices::DeviceLibrary::new(account);
             cfg.devices = Arc::new(bc::engine::devices::DeviceSources { library: Some(Arc::new(library)), ..Default::default() });
         }
@@ -325,6 +326,7 @@ pub fn event(e: bc::CoreEvent) -> api::CoreEvent {
         bc::CoreEvent::HandoffEnded { session_id, result: r, error } => {
             api::CoreEvent::HandoffEnded { session_id, result: r.map(result), error }
         }
+        bc::CoreEvent::SyncChanged { identity } => api::CoreEvent::SyncChanged { identity },
         bc::CoreEvent::Log { level, message } => api::CoreEvent::Log {
             level: match level {
                 bc::LogLevel::Info => api::LogLevel::Info,
@@ -371,6 +373,7 @@ pub fn error_in(lang: &str, e: bc::CoreError) -> api::CoreError {
         E::EngineDownloading(_) => Some(t("err.core.engineDownloading", "")),
         E::ProxyUnreachable(m) | E::GeoLookupFailed(m) => launch_refusal_in(lang, m),
         E::InvalidInput(m) => import_refusal_in(lang, m),
+        E::Sync(p) => return sync_problem_in(lang, p),
         _ => None,
     };
     let code = match &e {
@@ -401,9 +404,28 @@ pub fn error_in(lang: &str, e: bc::CoreError) -> api::CoreError {
         E::Unsupported(_) => "unsupported",
         E::WindowBusy(_) => "window_busy",
         E::OutOfScope(_) => "out_of_scope",
-        E::Other(_) => "core",
+        E::Sync(_) | E::Other(_) => "core",
     };
     api::CoreError::with_code(code, worded.unwrap_or_else(|| e.to_string()))
+}
+
+fn sync_problem_in(lang: &str, p: &bc::SyncProblem) -> api::CoreError {
+    use bc::SyncProblem as P;
+    let mb = |bytes: u64| format!("{} MB", bytes.div_ceil(1_000_000));
+    let t = |code, key: &str, vars: &[(&str, &str)]| api::CoreError::with_code(code, crate::i18n::tr_in(lang, key, vars));
+    match p {
+        P::Offline => t("sync_offline", "err.sync.offline", &[]),
+        P::SignedOut => t("sync_signed_out", "err.sync.signedOut", &[]),
+        P::OtherAccount => t("sync_other_account", "err.sync.otherAccount", &[]),
+        P::PlanRequired => t("sync_plan_required", "err.sync.planRequired", &[]),
+        P::LimitReached => t("sync_limit_reached", "err.sync.limitReached", &[]),
+        P::TooLarge { size, max } => t("sync_too_large", "err.sync.tooLarge", &[("size", &mb(*size)), ("max", &mb(*max))]),
+        P::Other { message } => api::CoreError::with_code("sync", message.clone()),
+    }
+}
+
+fn sync_view_in(lang: &str, s: bc::SyncStatus) -> api::SyncStatus {
+    api::SyncStatus { state: s.state, synced_at: s.synced_at, problem: s.problem.map(|p| sync_problem_in(lang, &p)) }
 }
 
 /// The core words a refused profile file (`burrowser_core::engine::import`) in English; the
@@ -504,6 +526,33 @@ impl api::CoreApi for RealCore {
     async fn import_identity(&self, path: &std::path::Path) -> Result<api::IdentityInfo, api::CoreError> {
         self.core.import_identity(path).await.map(identity).map_err(error)
     }
+    async fn export_identity(&self, id: &str, path: &std::path::Path) -> Result<(), api::CoreError> {
+        self.core.export_identity(id, path).await.map_err(error)
+    }
+    fn sync_status(&self, id: &str) -> api::SyncStatus {
+        sync_view_in(crate::i18n::lang(), self.core.sync_status(id))
+    }
+    async fn sync_enable(&self, id: &str) -> Result<(), api::CoreError> {
+        self.core.sync_enable(id).await.map_err(error)
+    }
+    async fn sync_disable(&self, id: &str) -> Result<(), api::CoreError> {
+        self.core.sync_disable(id).await.map_err(error)
+    }
+    async fn sync_now(&self, id: &str) -> Result<(), api::CoreError> {
+        self.core.sync_now(id).await.map_err(error)
+    }
+    async fn sync_resolve(&self, id: &str, keep: api::SyncChoice) -> Result<(), api::CoreError> {
+        self.core.sync_resolve(id, keep).await.map_err(error)
+    }
+    async fn cloud_profiles(&self) -> Result<Vec<api::CloudProfile>, api::CoreError> {
+        self.core.cloud_profiles().await.map_err(error)
+    }
+    async fn cloud_add(&self, sync_id: &str) -> Result<api::IdentityInfo, api::CoreError> {
+        self.core.sync_add(sync_id).await.map(identity).map_err(error)
+    }
+    async fn cloud_remove(&self, sync_id: &str) -> Result<(), api::CoreError> {
+        self.core.sync_remove(sync_id).await.map_err(error)
+    }
     fn device_choices(&self) -> Vec<api::Device> {
         self.core.device_choices().into_iter().map(device).collect()
     }
@@ -515,6 +564,9 @@ impl api::CoreApi for RealCore {
     }
     fn delete_identity(&self, id: &str) -> Result<(), api::CoreError> {
         self.core.delete_identity(id).map_err(error)
+    }
+    async fn delete_identity_and_cloud_copy(&self, id: &str) -> Result<(), api::CoreError> {
+        self.core.delete_identity_and_cloud_copy(id).await.map_err(error)
     }
     fn set_groups(&self, id: &str, groups: &[String]) -> Result<api::IdentityInfo, api::CoreError> {
         self.core.set_groups(id, groups).map(identity).map_err(error)
@@ -632,6 +684,18 @@ mod tests {
         let err = error(bc::CoreError::ConcurrencyLimit("1 browser".into()));
         assert_eq!(err.code, "concurrency_limit");
         assert!(err.message.contains("1 browser"));
+        // Sync problems keep their kind, so the screen can offer the matching way out.
+        let err = error_in("de", bc::CoreError::Sync(bc::SyncProblem::PlanRequired));
+        assert_eq!((err.code, err.message), ("sync_plan_required", tr_in("de", "err.sync.planRequired", &[])));
+        let err = error_in("en", bc::CoreError::Sync(bc::SyncProblem::TooLarge { size: 123_400_000, max: 100_000_000 }));
+        assert_eq!(err.code, "sync_too_large");
+        assert!(err.message.contains("124 MB") && err.message.contains("100 MB"), "{}", err.message);
+        let v = sync_view_in("en", bc::SyncStatus { state: bc::SyncState::Pending, synced_at: Some(5), problem: Some(bc::SyncProblem::Offline) });
+        assert_eq!(
+            serde_json::to_value(v).unwrap(),
+            serde_json::json!({ "state": "pending", "syncedAt": 5, "problem": { "code": "sync_offline", "message": tr_in("en", "err.sync.offline", &[]) } })
+        );
+        assert_eq!(event(bc::CoreEvent::SyncChanged { identity: "work".into() }), api::CoreEvent::SyncChanged { identity: "work".into() });
         // A refused launch is worded in the person's language and gets a code the UI can branch on.
         let refused = |m: &str| bc::CoreError::ProxyUnreachable(m.into());
         let err = error_in("de", refused("Couldn't reach the proxy for Work at h:1, so its browser wasn't opened. Check that the proxy is running, or change it in the profile's proxy settings."));

@@ -1,7 +1,9 @@
+import { DeleteCloudCopy } from '../components/ProfileSync'
 import { useMemo, useState } from 'react'
 import { AppWindow, CircleAlert, Download, Ellipsis, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { api, errorText, isSignInCancel, type IdentityView } from '../bridge'
 import { SleepingBurrow } from '../components/brand'
+import { CloudProfiles } from '../components/CloudProfiles'
 import { NewProfileDialog } from '../components/NewProfileDialog'
 import { Avatar, Dialog, Menu, Skeleton, StatusPill } from '../components/ui'
 import { allGroups, inGroup } from '../lib/scope'
@@ -201,7 +203,9 @@ export function Identities({ onOpenIdentity }: { onOpenIdentity: (id: string) =>
                       </span>
                     )}
                     <div className="list__meta">
-                      {i.status === 'needs'
+                      {i.sync === 'conflict'
+                        ? t('profiles.meta.conflict')
+                        : i.status === 'needs'
                         ? i.agent
                           ? t('profiles.meta.needs', { agent: i.agent })
                           : t('profiles.meta.needsAgent')
@@ -287,6 +291,7 @@ export function Identities({ onOpenIdentity }: { onOpenIdentity: (id: string) =>
             </button>
           </div>
         )}
+        {identities && <CloudProfiles />}
       </div>
       {creating && (
         <NewProfileDialog
@@ -352,10 +357,12 @@ function DeleteDialog({ identity, onClose, onDeleted }: { identity: IdentityView
   const { t } = useI18n()
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [cloudCopy, setCloudCopy] = useState(false)
+  const synced = !!identity.sync && identity.sync !== 'off'
   const go = async () => {
     setBusy(true)
     try {
-      onDeleted(await api.deleteIdentity(identity.id))
+      onDeleted(await api.deleteIdentity(identity.id, synced && cloudCopy))
     } catch (x) {
       setErr(errorText(x))
     } finally {
@@ -366,6 +373,7 @@ function DeleteDialog({ identity, onClose, onDeleted }: { identity: IdentityView
     <Dialog label={t('profiles.delete.label', { name: identity.name })} onClose={onClose} size="sm">
       <h2 className="dialog__title">{t('profiles.delete.title', { name: identity.name })}</h2>
       <p className="dialog__text">{t('profiles.delete.text', { name: identity.name })}</p>
+      {synced && <DeleteCloudCopy on={cloudCopy} onChange={setCloudCopy} />}
       {err && (
         <p className="bw-field__error" role="alert" style={{ marginTop: 12 }}>
           <CircleAlert size={14} />
