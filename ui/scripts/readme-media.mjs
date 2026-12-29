@@ -56,6 +56,8 @@ try {
   await still.context().close()
 
   const page = await open('chat', { width: 1200, height: 780 }, 1, await signInPage())
+  // the clip starts once the sample profiles are there, not on the empty screen before them
+  await page.getByText('No profile', { exact: true }).waitFor({ state: 'detached' })
   let shooting = true
   let n = 0
   const times = []

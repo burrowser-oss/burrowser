@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, CircleAlert } from 'lucide-react'
-import { api, errorText, type AgentId, type ChatScope, type TaskInput, type TaskView } from '../bridge'
+import { api, errorText, type AgentId, type AgentInfo, type ChatScope, type TaskInput, type TaskView } from '../bridge'
 import { allGroups } from '../lib/scope'
 import { DAY_KEY, EVERY_HOURS, MODE_KEY, everyLabel, fromSchedule, toSchedule, type ScheduleForm, type ScheduleMode } from '../lib/schedule'
 import { useI18n } from '../i18n'
 import { useApp } from '../store'
 import { useProjects } from '../projectsStore'
 import { projectFor, taskProjectId } from '../lib/projects'
+import { AgentSelect } from './agents'
 import { Avatar, Dialog } from './ui'
 
+/** The agents a task can use: installed ones that run here, and the one it already has. */
+export function taskAgents<A extends Pick<AgentInfo, 'id' | 'chat' | 'installed'>>(agents: A[], current: AgentId): A[] {
+  return agents.filter((a) => (a.installed && a.chat === 'ready') || a.id === current)
+}
+
 /** The form of a brand new task: every day at 9:00, on, notify, all identities. */
-export function newTaskInput(agents: { id: AgentId; chat: string }[] | null, over: Partial<TaskInput> = {}): TaskInput {
+export function newTaskInput(agents: Pick<AgentInfo, 'id' | 'chat' | 'installed'>[] | null, over: Partial<TaskInput> = {}): TaskInput {
   return {
     name: '',
     prompt: '',
-    agentId: agents?.find((a) => a.chat === 'ready')?.id ?? 'claude',
+    agentId: agents?.find((a) => a.installed && a.chat === 'ready')?.id ?? 'claude',
     scope: { kind: 'all' },
     schedule: { kind: 'daily', at: '09:00' },
     enabled: true,
@@ -64,7 +70,7 @@ export function SaveTaskSheet({ initial, taskId, onSaved, onClose }: { initial: 
   // asked once: only while start at login is off and the task has a schedule
   const askAutostart = scheduled && autostart === false
   const picked = scope.kind === 'identities' ? scope.ids : []
-  const chatAgents = useMemo(() => (agents ?? []).filter((a) => a.chat === 'ready' || a.id === agentId), [agents, agentId])
+  const chatAgents = useMemo(() => taskAgents(agents ?? [], agentId), [agents, agentId])
 
   const setChoice = (v: string) => {
     if (v === 'all') setScope({ kind: 'all' })
@@ -111,17 +117,10 @@ export function SaveTaskSheet({ initial, taskId, onSaved, onClose }: { initial: 
         </label>
 
         <div className="task-form__pair">
-          <label className="bw-field">
-            <span className="bw-label">{t('task.about.agent')}</span>
-            <select className="bw-input" value={agentId} onChange={(e) => setAgentId(e.target.value as AgentId)}>
-              {chatAgents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-              {!chatAgents.some((a) => a.id === agentId) && <option value={agentId}>{agentId}</option>}
-            </select>
-          </label>
+          <div className="bw-field">
+            <span className="bw-label" aria-hidden="true">{t('task.about.agent')}</span>
+            <AgentSelect label={t('task.about.agent')} value={agentId} agents={chatAgents} onChange={setAgentId} />
+          </div>
           <label className="bw-field">
             <span className="bw-label">{t('task.form.scope')}</span>
             <select className="bw-input" value={choice} onChange={(e) => setChoice(e.target.value)}>

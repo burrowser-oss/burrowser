@@ -842,6 +842,11 @@ export function mockApi(): Api & { mock: MockControl } {
   if (scenario === 'sync-conflict' && ids[0]) {
     syncs.set(ids[0].id, { state: 'conflict', syncedAt: Date.now() - 3 * 3600_000 })
     ids = ids.map((i, n) => (n === 0 ? { ...i, sync: 'conflict' } : i))
+  } else {
+    // the first profiles show the states a paid account sees
+    const states = ['synced', 'pending', 'syncing'] as const
+    ids = ids.map((i, n) => (states[n] ? { ...i, sync: states[n] } : i))
+    for (const i of ids) if (i.sync) syncs.set(i.id, { state: i.sync, syncedAt: Date.now() - 20 * 60_000 })
   }
   const setSync = async (id: string, s: SyncStatus): Promise<SyncStatus> => {
     await wait(500)

@@ -57,4 +57,4 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 ## License
 
-The code in this repository is licensed under [Apache-2.0](LICENSE). The Burrowser browser engine is a separate closed-source binary, see [BINARY-LICENSE.md](BINARY-LICENSE.md). The Burrowser name and logo are trademarks and are not covered by the code license.
+The code in this repository is licensed under [Apache-2.0](LICENSE). The Burrowser browser engine is a separate closed-source binary, see [BINARY-LICENSE.md](BINARY-LICENSE.md). The Burrowser name and logo are trademarks and are not covered by the code license. The agent logos belong to their owners, see [their notice](ui/src/assets/agents/README.md).

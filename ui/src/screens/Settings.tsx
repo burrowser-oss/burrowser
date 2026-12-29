@@ -1,3 +1,4 @@
+import { osKey } from '../lib/os'
 import { useCallback, useEffect, useState } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { api, errorText } from '../bridge'
@@ -154,7 +155,7 @@ export function Settings({ onGoAgents, onSignIn, confirmRestart }: { onGoAgents:
                   <div className="setting__label" id="autostart-label">
                     {t('settings.autostart')}
                   </div>
-                  <div className="setting__hint">{t('settings.autostart.hint')}</div>
+                  <div className="setting__hint">{t(osKey('settings.autostart.hint'))}</div>
                 </div>
                 <button
                   className="bw-switch"

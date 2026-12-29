@@ -455,6 +455,32 @@ pub fn is_connected(id: AgentId, config: &str) -> bool {
     }
 }
 
+/// Whether the agent's `burrowser` entry names another local port than Burrowser listens on.
+pub fn points_elsewhere(id: AgentId, config: &str, port: u16) -> bool {
+    let json = |text: &str, top: &str| {
+        serde_json::from_str::<serde_json::Value>(text).ok().and_then(|v| v.get(top)?.get("burrowser").map(|e| e.to_string()))
+    };
+    let entry = match id {
+        AgentId::Codex | AgentId::Grok => config
+            .parse::<toml_edit::DocumentMut>()
+            .ok()
+            .and_then(|d| d.get("mcp_servers")?.get("burrowser")?.get("url")?.as_str().map(str::to_string)),
+        AgentId::Hermes => yaml_child_line(config, "mcp_servers", "burrowser")
+            .map(|(at, _)| config.lines().skip(at + 1).find(|l| l.trim_start().starts_with("url:")).unwrap_or_default().to_string()),
+        AgentId::OpenCode => json(&strip_jsonc(config), "mcp"),
+        AgentId::OpenClaw => config.find("servers").and_then(|i| config[i..].find("burrowser").map(|n| config[i + n..].to_string())),
+        _ => json(config, "mcpServers"),
+    };
+    entry.and_then(|e| local_port(&e)).is_some_and(|p| p != port)
+}
+
+/// The port of the first `http://127.0.0.1:<port>/mcp` (or localhost) in the text.
+fn local_port(text: &str) -> Option<u16> {
+    let at = ["http://127.0.0.1:", "http://localhost:"].iter().filter_map(|h| text.find(h).map(|i| i + h.len())).min()?;
+    let digits: String = text[at..].chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
 /// Removes `//` and `/* */` comments outside strings, and commas before `}` or `]`, so JSONC
 /// can be read with a JSON parser. Only for reading; Burrowser never writes the result back.
 pub(crate) fn strip_jsonc(text: &str) -> String {
@@ -587,6 +613,12 @@ pub fn version_of(bin: &Path) -> Option<String> {
     parse_version(&out)
 }
 
+/// A path the way its system writes it (joined paths may mix both slashes on Windows).
+fn shown_path(platform: Platform, p: &Path) -> String {
+    let s = p.display().to_string();
+    if platform == Platform::Windows { s.replace('/', "\\") } else { s }
+}
+
 /// Detects every known agent. Versions are left empty; fill them with [`version_of`].
 pub fn detect(env: &HostEnv, probe: &dyn Probe) -> Vec<AgentInfo> {
     // the shell is re-read at most once per call, however many agents are missing
@@ -601,7 +633,7 @@ pub fn detect(env: &HostEnv, probe: &dyn Probe) -> Vec<AgentInfo> {
                 bin = next.as_ref().and_then(|e| find_bin_in(e, probe, spec.bins));
             }
             if let Some(b) = &bin {
-                evidence.push(b.display().to_string());
+                evidence.push(shown_path(env.platform, b));
             }
             let apps: Vec<PathBuf> = match env.platform {
                 Platform::Mac => spec.mac_apps.iter().map(PathBuf::from).collect(),
@@ -613,7 +645,7 @@ pub fn detect(env: &HostEnv, probe: &dyn Probe) -> Vec<AgentInfo> {
             };
             let app = apps.into_iter().find(|a| probe.is_dir(a) || probe.is_file(a));
             if let Some(a) = &app {
-                evidence.push(a.display().to_string());
+                evidence.push(shown_path(env.platform, a));
             }
             let installed = bin.is_some() || app.is_some();
             let cfg = resolve_config_path(spec.id, env, probe);
@@ -621,7 +653,7 @@ pub fn detect(env: &HostEnv, probe: &dyn Probe) -> Vec<AgentInfo> {
             if !installed {
                 let dir = env.home.join(spec.config_dir);
                 if !spec.config_dir.is_empty() && probe.is_dir(&dir) {
-                    evidence.push(dir.display().to_string());
+                    evidence.push(shown_path(env.platform, &dir));
                 }
             }
             AgentInfo {
@@ -889,6 +921,34 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn an_entry_with_an_old_port_points_elsewhere() {
+        let cases = [
+            (AgentId::Claude, r#"{"mcpServers":{"burrowser":{"type":"http","url":"http://127.0.0.1:PORT/mcp"}}}"#),
+            (AgentId::Gemini, r#"{"mcpServers":{"burrowser":{"httpUrl":"http://127.0.0.1:PORT/mcp"}}}"#),
+            (AgentId::Windsurf, r#"{"mcpServers":{"burrowser":{"serverUrl":"http://localhost:PORT/mcp"}}}"#),
+            (AgentId::Codex, "[mcp_servers.burrowser]\nurl = \"http://127.0.0.1:PORT/mcp\"\n"),
+            (AgentId::Hermes, "mcp_servers:\n  other:\n    url: \"http://127.0.0.1:9/mcp\"\n  burrowser:\n    url: \"http://127.0.0.1:PORT/mcp\"\n"),
+            (AgentId::OpenCode, r#"{"mcp":{"burrowser":{"type":"remote","url":"http://127.0.0.1:PORT/mcp"}}}"#),
+            (AgentId::OpenClaw, "{ mcp: { servers: { burrowser: { url: 'http://127.0.0.1:PORT/mcp' } } } }"),
+        ];
+        for (id, text) in cases {
+            let text = text.replace("PORT", "47800");
+            assert!(!points_elsewhere(id, &text, 47800), "{id:?}");
+            assert!(points_elsewhere(id, &text, 27800), "{id:?}");
+        }
+        // another server's port says nothing about Burrowser's entry
+        let other = r#"{"mcpServers":{"figma":{"url":"http://127.0.0.1:3845/mcp"},"burrowser":{"command":"/x/burrowser","args":["--mcp"]}}}"#;
+        assert!(!points_elsewhere(AgentId::ClaudeDesktop, other, 47800));
+        assert!(!points_elsewhere(AgentId::Claude, "not json", 47800));
+    }
+
+    #[test]
+    fn windows_paths_are_shown_with_backslashes_only() {
+        assert_eq!(shown_path(Platform::Windows, Path::new(r"C:\Users\me\.local/bin\claude.exe")), r"C:\Users\me\.local\bin\claude.exe");
+        assert_eq!(shown_path(Platform::Mac, Path::new("/Users/me/.local/bin/claude")), "/Users/me/.local/bin/claude");
+    }
+
     #[test]
     fn a_config_folder_alone_is_evidence_but_not_installed() {
         let fs = FakeFs::default().dir("/Users/me/.hermes");

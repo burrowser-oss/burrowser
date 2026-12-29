@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, errorText, type AccountState, type AgentInfo, type AppSnapshot, type AppUpdateView, type BrowserView, type IdentityView, type KernelDownload } from './bridge'
-import { applyKernelEvent, openWait } from './lib/engine'
+import { applyKernelEvent, openWait, withoutStaleWait } from './lib/engine'
 import { useI18n } from './i18n'
 import type { ToastMsg } from './components/ui'
 
@@ -136,9 +136,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [account?.state, reloadIdentities, reloadBrowsers, detectAgents])
 
+  useEffect(() => setToasts((l) => withoutStaleWait(l, engineDownload)), [engineDownload])
+
   const waitForEngine = useCallback(() => {
     const why = openWait(engineDownload, t)
-    if (why) toast({ tone: 'error', title: t('engine.stillDownloading'), body: why })
+    if (why) toast({ tone: 'error', title: t('engine.stillDownloading'), body: why, about: 'engine' })
     return why !== null
   }, [engineDownload, toast, t])
 

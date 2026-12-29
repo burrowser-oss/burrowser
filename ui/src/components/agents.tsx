@@ -1,20 +1,82 @@
 import { useEffect, useState } from 'react'
-import { AppWindow, Check, CircleAlert, Copy, Eye, EyeOff, FileCode, Terminal } from 'lucide-react'
-import { api, errorCode, errorText, type AgentInfo, type ConnectPlan } from '../bridge'
+import { Check, ChevronDown, CircleAlert, Copy, Eye, EyeOff, FileCode, Terminal } from 'lucide-react'
+import claude from '../assets/agents/claude.svg'
+import claudeDesktop from '../assets/agents/claude-desktop.svg'
+import codex from '../assets/agents/codex.svg'
+import gemini from '../assets/agents/gemini.svg'
+import cursor from '../assets/agents/cursor.svg'
+import openclaw from '../assets/agents/openclaw.svg'
+import hermes from '../assets/agents/hermes.svg'
+import opencode from '../assets/agents/opencode.svg'
+import copilot from '../assets/agents/copilot.svg'
+import grok from '../assets/agents/grok.svg'
+import qwen from '../assets/agents/qwen.svg'
+import windsurf from '../assets/agents/windsurf.svg'
+import cline from '../assets/agents/cline.svg'
+import kiro from '../assets/agents/kiro.svg'
+import { api, errorCode, errorText, type AgentId, type AgentInfo, type ConnectPlan } from '../bridge'
 import { lineDiff } from '../lib/diff'
 import { shortPath } from '../lib/paths'
 import { useI18n, type T } from '../i18n'
-import { Dialog, Skeleton } from './ui'
+import { Dialog, Menu, Skeleton } from './ui'
 
-/** Agents that are apps with a window, not command-line programs. */
-const APPS: AgentInfo['id'][] = ['cursor', 'claude-desktop', 'windsurf', 'kiro']
+/** Each agent's own logo (see assets/agents/README.md). */
+const LOGOS: Record<AgentId, string> = { claude, 'claude-desktop': claudeDesktop, codex, gemini, cursor, openclaw, hermes, opencode, copilot, grok, qwen, windsurf, cline, kiro }
 
 export function AgentGlyph({ agent, large }: { agent: Pick<AgentInfo, 'id' | 'installed'>; large?: boolean }) {
-  const Icon = APPS.includes(agent.id) ? AppWindow : Terminal
   return (
     <span className={large ? `agent-glyph agent-glyph--lg${agent.installed ? ' is-on' : ''}` : 'agent-glyph'} aria-hidden="true">
-      <Icon />
+      <img src={LOGOS[agent.id]} alt="" draggable={false} />
     </span>
+  )
+}
+
+/** Beside an agent's reply: its logo, or an initial when the name is not one the app knows. */
+export function AgentAvatar({ name, agents }: { name: string; agents: Pick<AgentInfo, 'id' | 'name'>[] | null }) {
+  const known = agents?.find((a) => a.name === name)
+  return (
+    <span className={known || !agents ? 'bw-avatar bw-avatar--sm agent-avatar' : 'bw-avatar bw-avatar--sm agent-avatar--initial'} aria-hidden="true">
+      {known && <img src={LOGOS[known.id]} alt="" draggable={false} />}
+      {/* i18n-ignore: an initial, not text */}
+      {agents && !known && (name.charAt(0).toUpperCase() || 'A')}
+    </span>
+  )
+}
+
+/** A form field that picks one agent, with logos (a native select can only show text). */
+export function AgentSelect({ label, value, agents, onChange }: { label: string; value: AgentId; agents: Pick<AgentInfo, 'id' | 'name'>[]; onChange: (id: AgentId) => void }) {
+  const list = agents.some((a) => a.id === value) ? agents : [...agents, { id: value, name: value }]
+  const current = list.find((a) => a.id === value)!
+  return (
+    <Menu
+      label={label}
+      trigger={({ open, toggle, ref }) => (
+        <button ref={ref} type="button" className="bw-input agent-select" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current.name}`} onClick={toggle}>
+          <AgentGlyph agent={{ id: current.id, installed: true }} />
+          <span className="agent-select__name">{current.name}</span>
+          <ChevronDown />
+        </button>
+      )}
+    >
+      {(close) =>
+        list.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={a.id === value}
+            className="pop__item"
+            onClick={() => {
+              onChange(a.id)
+              close()
+            }}
+          >
+            <AgentGlyph agent={{ id: a.id, installed: true }} />
+            {a.name}
+          </button>
+        ))
+      }
+    </Menu>
   )
 }
 

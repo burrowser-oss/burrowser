@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppWindow, CircleAlert, EyeOff, X } from 'lucide-react'
-import { api, errorText, isSignInCancel, type BrowserView } from '../bridge'
+import { AppWindow, CircleAlert, EyeOff, Undo2, X } from 'lucide-react'
+import { api, errorText, isSignInCancel, type BrowserView, type HandoffView } from '../bridge'
 import { Avatar, Dialog } from '../components/ui'
 import { agentIsUsing, browserPill, changedSessions, closingAgent, pageLine, startPolling, thumbKey, usingLine } from '../lib/browsers'
 import { useI18n } from '../i18n'
@@ -63,6 +63,11 @@ function useThumbnails(browsers: BrowserView[] | null): Record<string, Thumb> {
   return thumbs
 }
 
+/** The person opened this browser's window for the agent that waits now: they can hand it back. */
+export function canHandBack(h: Pick<HandoffView, 'sessionId' | 'opened'> | null | undefined, sessionId: string): boolean {
+  return !!h && h.opened && h.sessionId === sessionId
+}
+
 /** The browsers open now, shown as the first section of the Profiles screen; nothing when none is open. */
 export function RunningBrowsers({ onOpenIdentity }: { onOpenIdentity: (id: string) => void }) {
   const { browsers, browsersError, reloadBrowsers, account, snap, toast } = useApp()
@@ -86,6 +91,7 @@ export function RunningBrowsers({ onOpenIdentity }: { onOpenIdentity: (id: strin
 
   const openWindow = (b: BrowserView) =>
     run(b.sessionId, () => (snap?.handoff?.sessionId === b.sessionId ? api.handoffOpen() : api.browserShow(b.sessionId)), t('browsers.failed.forward', { name: b.identityName }))
+  const handBack = (b: BrowserView) => run(b.sessionId, () => api.handoffDone(), t('browsers.failed.tuck', { name: b.identityName }))
   const tuck = (b: BrowserView) => run(b.sessionId, () => api.browserTuck(b.sessionId), t('browsers.failed.tuck', { name: b.identityName }))
   const close = (b: BrowserView) =>
     run(b.sessionId, async () => {
@@ -129,6 +135,7 @@ export function RunningBrowsers({ onOpenIdentity }: { onOpenIdentity: (id: strin
             busy={busy === b.sessionId}
             onOpen={() => void openWindow(b)}
             onTuck={() => void tuck(b)}
+            onHandBack={canHandBack(snap?.handoff, b.sessionId) ? () => void handBack(b) : undefined}
             onClose={() => (agentIsUsing(b) ? setClosing(b) : void close(b))}
             onDetail={() => onOpenIdentity(b.identityId)}
           />
@@ -158,12 +165,13 @@ export function RunningBrowsers({ onOpenIdentity }: { onOpenIdentity: (id: strin
   )
 }
 
-function BrowserCard({
+export function BrowserCard({
   b,
   thumb,
   busy,
   onOpen,
   onTuck,
+  onHandBack,
   onClose,
   onDetail,
 }: {
@@ -172,6 +180,8 @@ function BrowserCard({
   busy: boolean
   onOpen: () => void
   onTuck: () => void
+  /** Set while the person has the window open for a waiting agent. */
+  onHandBack?: () => void
   onClose: () => void
   onDetail: () => void
 }) {
@@ -217,6 +227,12 @@ function BrowserCard({
         </div>
         <div className="bcard__meta">{meta}</div>
         <div className="bcard__actions">
+          {onHandBack && (
+            <button className="bw-btn bw-btn--primary bw-btn--sm" onClick={onHandBack} disabled={busy} aria-busy={busy || undefined}>
+              <Undo2 />
+              {t('handoff.handBack')}
+            </button>
+          )}
           {b.shown && b.status !== 'needs' ? (
             <button className="bw-btn bw-btn--secondary bw-btn--sm" onClick={onTuck} disabled={busy} aria-busy={busy || undefined}>
               <EyeOff />
@@ -224,7 +240,7 @@ function BrowserCard({
             </button>
           ) : (
             <button
-              className={b.status === 'needs' ? 'bw-btn bw-btn--glow bw-btn--sm' : 'bw-btn bw-btn--secondary bw-btn--sm'}
+              className={b.status === 'needs' && !onHandBack ? 'bw-btn bw-btn--glow bw-btn--sm' : 'bw-btn bw-btn--secondary bw-btn--sm'}
               onClick={onOpen}
               disabled={busy}
               aria-busy={busy || undefined}

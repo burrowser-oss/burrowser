@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CircleAlert } from 'lucide-react'
-import { api, errorText, type SyncChoice, type SyncStatus } from '../bridge'
+import { CircleAlert, Cloud, CloudAlert, CloudCheck, CloudOff, CloudUpload } from 'lucide-react'
+import { api, errorText, type SyncChoice, type SyncState, type SyncStatus } from '../bridge'
 import { useI18n } from '../i18n'
 import { syncLine } from '../lib/sync'
 import { useApp } from '../store'
@@ -143,6 +143,26 @@ export function SyncPanel(p: {
         </div>
       )}
     </div>
+  )
+}
+
+const BADGE = {
+  off: [CloudOff, 'profiles.sync.off'],
+  synced: [CloudCheck, 'profiles.sync.synced'],
+  pending: [CloudUpload, 'profiles.sync.pending'],
+  syncing: [Cloud, 'profile.sync.syncing'],
+  conflict: [CloudAlert, 'profiles.sync.conflict'],
+} as const
+
+/** Whether a profile has a cloud copy, in the list of profiles. */
+export function SyncBadge({ state = 'off' }: { state?: SyncState }) {
+  const { t } = useI18n()
+  const [Icon, key] = BADGE[state]
+  return (
+    <span className={`sync-badge sync-badge--${state}`} title={t('profile.sync.title')}>
+      <Icon aria-hidden="true" />
+      {t(key)}
+    </span>
   )
 }
 

@@ -1,3 +1,4 @@
+import { osKey } from '../lib/os'
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, CircleAlert, Download, Ellipsis, Folder, FolderX, MessageSquare, Plus, SquarePen, X } from 'lucide-react'
 import { api, errorText, type CmdError, type ProjectView } from '../bridge'
@@ -266,7 +267,7 @@ export function SideProjects({ chatShown, onOpenChat }: { chatShown: boolean; on
                               void reveal(p)
                             }}
                           >
-                            {t('projects.showInFinder')}
+                            {t(osKey('projects.showInFinder'))}
                           </button>
                           <button
                             role="menuitem"

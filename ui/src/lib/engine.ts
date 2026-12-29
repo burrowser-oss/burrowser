@@ -34,6 +34,11 @@ export function openWait(d: KernelDownload | null | undefined, t: T = tEn): stri
   return p === null ? t('engine.openWait') : t('engine.openWait.percent', { percent: p })
 }
 
+/** Notices without the "still downloading" ones once browsers can open; the same list when nothing changes. */
+export function withoutStaleWait<N extends { about?: 'engine' }>(list: N[], d: KernelDownload | null | undefined): N[] {
+  return openWait(d) === null && list.some((n) => n.about === 'engine') ? list.filter((n) => n.about !== 'engine') : list
+}
+
 export function lastChecked(at: number | null | undefined, now: number = Date.now(), t: T = tEn, lang: Lang = 'en'): string {
   return at ? t('engine.lastChecked', { when: relativeTime(at, lang, { now, t }) }) : t('engine.notChecked')
 }

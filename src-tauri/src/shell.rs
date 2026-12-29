@@ -10,7 +10,7 @@ use crate::settings::{self, Settings};
 use crate::signin_gate::{Prompt, SignInGate, WaitError, Waiter, SIGN_IN_WAIT};
 use crate::state::{agents_by_identity, browser_views, identity_views, BrowserView, IdentityView, Inputs, RunInfo};
 use async_trait::async_trait;
-use burrowser_agents::mcp_config::{build_mcp_config, MCP_PORT};
+use burrowser_agents::mcp_config::build_mcp_config;
 use burrowser_agents::run::Stopper;
 use burrowser_agents::{ConnectPlan, McpEndpoint};
 use serde::Serialize;
@@ -208,7 +208,7 @@ impl Shell {
     }
 
     pub fn mcp_config(&self) -> String {
-        build_mcp_config(&self.mcp_token, MCP_PORT)
+        build_mcp_config(&self.mcp_token, &self.core.mcp_url())
     }
 
     /// The session's profile name; empty when the session is not known.

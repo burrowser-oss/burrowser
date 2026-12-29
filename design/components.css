@@ -384,7 +384,7 @@ textarea.bw-input { height: auto; min-height: 5.5rem; padding: var(--bw-space-2)
 /* ---------- Toast / notification ---------- */
 .bw-toast {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--bw-space-3);
   align-items: start;
   width: min(100%, 24rem);
@@ -406,7 +406,7 @@ textarea.bw-input { height: auto; min-height: 5.5rem; padding: var(--bw-space-2)
 }
 .bw-toast__icon svg { width: 1.05rem; height: 1.05rem; }
 .bw-toast__title { font-weight: var(--bw-weight-semibold); font-size: var(--bw-text-md); line-height: var(--bw-leading-ui); }
-.bw-toast__body { font-size: var(--bw-text-sm); color: var(--bw-text-muted); line-height: var(--bw-leading-ui); margin-top: 2px; white-space: pre-line; }
+.bw-toast__body { font-size: var(--bw-text-sm); color: var(--bw-text-muted); line-height: var(--bw-leading-ui); margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
 .bw-toast__actions { display: flex; gap: var(--bw-space-2); margin-top: var(--bw-space-3); }
 .bw-toast--success .bw-toast__icon { background: var(--bw-success-soft); color: var(--bw-success-text); }
 .bw-toast--warning .bw-toast__icon { background: var(--bw-warning-soft); color: var(--bw-warning-text); }

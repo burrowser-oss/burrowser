@@ -1,3 +1,4 @@
+import { osKey } from '../lib/os'
 import { useState } from 'react'
 import { Check, CircleAlert, Copy, RefreshCw } from 'lucide-react'
 import { api, errorText, type AgentInfo } from '../bridge'
@@ -241,7 +242,7 @@ function ReadyStep({ finish }: { finish: () => void }) {
     <>
       <h1 className="onboard__title">{t('onboarding.ready.title')}</h1>
       <p className="onboard__lead">
-        {t('onboarding.ready.lead')}
+        {t(osKey('onboarding.ready.lead'))}
       </p>
       <div className="onboard__body">
         <div className="bw-handoff" style={{ animation: 'none', margin: 0 }} aria-label={t('onboarding.ready.example')}>

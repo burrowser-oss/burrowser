@@ -1,4 +1,4 @@
-import { DeleteCloudCopy } from '../components/ProfileSync'
+import { DeleteCloudCopy, SyncBadge } from '../components/ProfileSync'
 import { useMemo, useState } from 'react'
 import { AppWindow, CircleAlert, Download, Ellipsis, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { api, errorText, isSignInCancel, type IdentityView } from '../bridge'
@@ -218,6 +218,7 @@ export function Identities({ onOpenIdentity }: { onOpenIdentity: (id: string) =>
                             : i.lastUsedAt
                               ? t('profiles.meta.lastUsed', { when: relativeTime(i.lastUsedAt, lang, { t }) })
                               : t('profiles.meta.neverUsed')}
+                      <SyncBadge state={i.sync} />
                     </div>
                   </div>
                 )}

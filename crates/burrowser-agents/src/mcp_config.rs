@@ -4,10 +4,10 @@ pub const MCP_PORT: u16 = 47800;
 
 /// The MCP config block shown in the app and in the docs; keep it stable so pasted configs stay
 /// valid.
-pub fn build_mcp_config(token: &str, port: u16) -> String {
+pub fn build_mcp_config(token: &str, url: &str) -> String {
     let auth = serde_json::to_string(&format!("Bearer {token}")).expect("string serializes");
     format!(
-        r#"{{"mcpServers":{{"burrowser":{{"type":"http","url":"http://127.0.0.1:{port}/mcp","headers":{{"Authorization":{auth}}}}}}}}}"#
+        r#"{{"mcpServers":{{"burrowser":{{"type":"http","url":"{url}","headers":{{"Authorization":{auth}}}}}}}}}"#
     )
 }
 
@@ -27,14 +27,14 @@ mod tests {
     #[test]
     fn produces_the_exact_config_string() {
         assert_eq!(
-            build_mcp_config("abc123", 47800),
+            build_mcp_config("abc123", "http://127.0.0.1:47800/mcp"),
             r#"{"mcpServers":{"burrowser":{"type":"http","url":"http://127.0.0.1:47800/mcp","headers":{"Authorization":"Bearer abc123"}}}}"#
         );
     }
 
     #[test]
     fn escapes_the_token_as_json() {
-        let s = build_mcp_config("a\"b", 1);
+        let s = build_mcp_config("a\"b", "http://127.0.0.1:1/mcp");
         let v: serde_json::Value = serde_json::from_str(&s).unwrap();
         assert_eq!(v["mcpServers"]["burrowser"]["headers"]["Authorization"], "Bearer a\"b");
     }

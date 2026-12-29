@@ -27,6 +27,7 @@ pub mod signin_gate;
 pub mod state;
 pub mod token;
 pub mod toast;
+pub mod port;
 pub mod tray;
 pub mod updater;
 mod schedule;
@@ -288,9 +289,10 @@ fn start_engine(
     approvals: &Arc<approvals::Approvals>,
     download_dirs: &Arc<downloads::DownloadDirs>,
 ) -> (SharedCore, Option<Arc<KernelManager>>) {
+    let port = port::pick_port(data_dir);
     let unavailable = |reason: String| -> (SharedCore, Option<Arc<KernelManager>>) {
         log::error!("engine core not started: {reason}");
-        (Arc::new(unavailable::UnavailableCore::new(reason, MCP_PORT)), None)
+        (Arc::new(unavailable::UnavailableCore::new(reason, port)), None)
     };
     let (kernel_path, kernel_source) = kernel::choose(kernels_dir);
     say!(
@@ -327,7 +329,7 @@ fn start_engine(
     let lic: Arc<dyn core_api::LicenseProvider> = Arc::new(shell::ShellLicense(license.clone(), gate.clone()));
     let started = tauri::async_runtime::block_on(real_core::RealCore::start(real_core::StartOptions {
         mcp_token: mcp_token.to_string(),
-        mcp_port: MCP_PORT,
+        mcp_port: port,
         kernel_path,
         kernels: kernels.clone(),
         kernel_source,
@@ -341,10 +343,10 @@ fn start_engine(
     match started {
         Ok(r) => (Arc::new(r), kernels),
         Err(e) => {
-            let reason = unavailable::reason_for(i18n::lang(), &e, MCP_PORT);
+            let reason = unavailable::reason_for(i18n::lang(), &e, port);
             log::error!("engine core not started: {e}");
             say!("engine core not started: {reason}");
-            (Arc::new(unavailable::UnavailableCore::new(reason, MCP_PORT)), None)
+            (Arc::new(unavailable::UnavailableCore::new(reason, port)), None)
         }
     }
 }
@@ -538,7 +540,7 @@ pub use burrowser_agents::writers::BRIDGE_ARG;
 /// Serves MCP on stdin and stdout by passing it to the running app: no window, no tray.
 pub fn run_bridge() {
     let Ok(rt) = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() else { return };
-    let url = format!("http://127.0.0.1:{MCP_PORT}/mcp");
+    let url = || format!("http://127.0.0.1:{}/mcp", port::read_port(&token::data_dir()));
     // an agent may start together with the computer, before Burrowser is up
     let wait = std::time::Duration::from_secs(20);
     let read_token = || token::read_token(&token::data_dir());

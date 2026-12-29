@@ -13,7 +13,7 @@ use crate::browsers::{detail_view, jpeg_data_url, resolve_proxy_reading, Identit
 use crate::core_api::{CloudProfile, Device, KernelStatus, ProxyTestResult, SyncChoice, SyncStatus};
 use crate::kernel_ui::{self, KernelCatalogView};
 use crate::state::{BrowserView, IdentityView};
-use burrowser_agents::detect::{detect, version_of, HostEnv, RealProbe};
+use burrowser_agents::detect::{detect, points_elsewhere, resolve_config_path, version_of, HostEnv, Probe, RealProbe};
 use burrowser_agents::writers::{apply, plan, RealRunner};
 use burrowser_agents::{AgentId, AgentInfo, ConnectPlan};
 use serde::{Deserialize, Serialize};
@@ -232,9 +232,16 @@ fn host_env() -> HostEnv {
 }
 
 #[tauri::command]
-pub async fn agents_detect() -> Res<Vec<AgentInfo>> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let mut list = detect(&host_env(), &RealProbe);
+pub async fn agents_detect(shell: S<'_>) -> Res<Vec<AgentInfo>> {
+    let port = url::Url::parse(&shell.core.mcp_url()).ok().and_then(|u| u.port());
+    tauri::async_runtime::spawn_blocking(move || {
+        let env = host_env();
+        let mut list = detect(&env, &RealProbe);
+        // an entry with the port of before is not a connection: offer to connect again
+        for a in list.iter_mut().filter(|a| a.connected) {
+            let config = RealProbe.read(&resolve_config_path(a.id, &env, &RealProbe)).unwrap_or_default();
+            a.connected = !port.is_some_and(|p| points_elsewhere(a.id, &config, p));
+        }
         for a in list.iter_mut().filter(|a| a.installed) {
             if let Some(bin) = &a.bin {
                 a.version = version_of(Path::new(bin));

@@ -1667,7 +1667,7 @@ impl Bridge {
         let (ours, theirs) = tokio::io::duplex(1 << 20);
         let token = token.map(str::to_string);
         let (r, w) = tokio::io::split(theirs);
-        tokio::spawn(burrowser_core::bridge::run(url, move || token.clone(), wait, tokio::io::BufReader::new(r), w));
+        tokio::spawn(burrowser_core::bridge::run(move || url.clone(), move || token.clone(), wait, tokio::io::BufReader::new(r), w));
         let (r, w) = tokio::io::split(ours);
         Self { input: w, output: tokio::io::BufReader::new(r).lines() }
     }

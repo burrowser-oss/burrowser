@@ -39,6 +39,8 @@ use crate::error::{CoreError, Result};
 
 pub const STDERR_TAIL_BYTES: usize = 4096;
 pub const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a browser left running may take to exit once asked.
+const LEFT_RUNNING_EXIT: Duration = Duration::from_secs(10);
 pub const STARTUP_RETRIES: u32 = 2;
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 
@@ -125,6 +127,8 @@ pub fn build_args(spec: &LaunchSpec, transport: DebugTransport) -> Vec<String> {
         "--fp-product-name=Burrowser".into(),
         "--no-first-run".into(),
         "--no-default-browser-check".into(),
+        // a profile whose last exit was not recorded as clean would ask to restore its pages
+        "--hide-crash-restore-bubble".into(),
     ];
     if let Some(p) = &spec.proxy_server {
         a.push(format!("--proxy-server={p}"));
@@ -178,7 +182,9 @@ impl StderrTail {
 /// Why a kernel that exited before CDP was ready failed, from its stderr (the kernel's license messages).
 pub fn classify_exit(stderr: &str) -> CoreError {
     let line = |needle: &str| {
-        stderr.lines().find(|l| l.contains(needle)).map(|l| l.trim().to_string()).unwrap_or_default()
+        // without what the engine's log puts in front (process ids, time, source file)
+        let text = |l: &str| l.split_once("fp-license:").map_or(l, |(_, t)| t).trim().to_string();
+        stderr.lines().find(|l| l.contains(needle)).map(text).unwrap_or_default()
     };
     if stderr.contains("concurrent instance limit") {
         CoreError::ConcurrencyLimit(line("concurrent instance limit"))
@@ -203,6 +209,44 @@ where
             r => return r,
         }
     }
+}
+
+/// Closes a browser that still runs on `user_data_dir` although the app that started it is gone
+/// (a crash or a kill). Without the debugging pipe nothing ends it then: it would keep the
+/// profile locked and count as an open browser. Asked to close, it saves its sign-ins.
+/// Call it before this app starts any browser. True when one was closed.
+pub async fn close_left_running(user_data_dir: &std::path::Path) -> bool {
+    let port_file = user_data_dir.join("DevToolsActivePort");
+    let Some(ws) = tokio::fs::read_to_string(&port_file).await.ok().as_deref().and_then(parse_devtools_active_port) else {
+        return false;
+    };
+    let closed = ask_to_close(&ws).await;
+    if closed {
+        // Windows removes this file with the process that holds the profile.
+        let held = user_data_dir.join("lockfile");
+        let deadline = tokio::time::Instant::now() + LEFT_RUNNING_EXIT;
+        while held.exists() && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(POLL_INTERVAL).await;
+        }
+    }
+    let _ = tokio::fs::remove_file(&port_file).await;
+    closed
+}
+
+async fn ask_to_close(ws: &str) -> bool {
+    // A port nobody listens on takes seconds to be refused on Windows: look briefly first.
+    let addr = ws.trim_start_matches("ws://").split('/').next().unwrap_or_default().to_string();
+    let quick = Duration::from_millis(500);
+    if !matches!(tokio::time::timeout(quick, tokio::net::TcpStream::connect(addr)).await, Ok(Ok(_))) {
+        return false;
+    }
+    // Another program may have the port by now: it does not answer to the browser's own path.
+    let Ok(Ok(conn)) = tokio::time::timeout(Duration::from_secs(2), CdpConnection::connect(ws)).await else {
+        return false;
+    };
+    let r = conn.call_timeout("Browser.close", serde_json::json!({}), None, Duration::from_secs(3)).await;
+    conn.close();
+    r.is_ok()
 }
 
 /// Waits for `<dir>/DevToolsActivePort` to name the browser endpoint. `exited` is checked

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { SyncStatus } from '../bridge'
-import { DeleteCloudCopy, SyncPanel } from './ProfileSync'
+import { DeleteCloudCopy, SyncBadge, SyncPanel } from './ProfileSync'
 
 vi.mock('../bridge', () => ({ api: {}, errorText: String }))
 
@@ -34,6 +34,18 @@ describe('SyncPanel', () => {
     expect(offline).toContain('No connection.')
     expect(offline).not.toContain('See plans')
     expect(html({ state: 'pending', problem: { code: 'sync_plan_required', message: 'Paid.' } })).toContain('See plans')
+  })
+})
+
+describe('SyncBadge', () => {
+  it('says in the list whether each profile is synced', () => {
+    const badge = (state?: SyncStatus['state']) => renderToStaticMarkup(<SyncBadge state={state} />)
+    expect(badge('synced')).toContain('Synced')
+    expect(badge('off')).toContain('Not synced')
+    expect(badge(undefined)).toContain('Not synced')
+    expect(badge('pending')).toContain('Not uploaded yet')
+    expect(badge('syncing')).toContain('Syncing')
+    expect(badge('conflict')).toContain('Two versions')
   })
 })
 

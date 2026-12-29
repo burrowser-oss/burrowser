@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { KernelCatalog, KernelDownload, KernelEvent, KernelInstalled } from '../bridge/types'
-import { applyKernelEvent, autoUpdateHint, checkResult, downloadTitle, engineRow, lastChecked, openWait, percent, progressText } from './engine'
+import { applyKernelEvent, autoUpdateHint, checkResult, downloadTitle, engineRow, lastChecked, openWait, percent, progressText, withoutStaleWait } from './engine'
 
 async function mockFor(scenario: string) {
   vi.stubGlobal('location', { search: `?scenario=${scenario}&fast` })
@@ -30,6 +30,14 @@ describe('engine download wording', () => {
     expect(progressText(first)).toBe('205 MB of 540 MB')
     expect(progressText({ first: true, received: 0 })).toBe('Starting the download')
     expect(percent({ first: true, received: 3 })).toBeNull()
+  })
+
+  it('the "still downloading" notice goes once the engine is ready, others stay', () => {
+    const list: { id: number; about?: 'engine' }[] = [{ id: 1, about: 'engine' }, { id: 2 }]
+    expect(withoutStaleWait(list, first)).toBe(list)
+    expect(withoutStaleWait(list, null)).toEqual([{ id: 2 }])
+    const others: typeof list = [{ id: 2 }]
+    expect(withoutStaleWait(others, null)).toBe(others)
   })
 
   it('a failure names the reason', () => {

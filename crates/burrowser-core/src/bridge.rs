@@ -15,10 +15,10 @@ const RETRY_EVERY: Duration = Duration::from_millis(250);
 const GRACE: Duration = Duration::from_secs(2);
 const NOT_RUNNING: &str = "Burrowser is not running. Ask the person to open the Burrowser app, then try again.";
 
-struct Bridge<T> {
+struct Bridge<U, T> {
     http: reqwest::Client,
-    url: String,
-    /// Read for every request: the app writes the file when it first starts.
+    /// Both read for every request: the app writes them when it first starts, and the port can change.
+    url: U,
     token: T,
     /// How long to wait for the app to come up.
     wait: Duration,
@@ -29,8 +29,9 @@ struct Bridge<T> {
 }
 
 /// Serves until `input` ends.
-pub async fn run<T, R, W>(url: String, token: T, wait: Duration, input: R, mut output: W)
+pub async fn run<U, T, R, W>(url: U, token: T, wait: Duration, input: R, mut output: W)
 where
+    U: Fn() -> String + Send + Sync + 'static,
     T: Fn() -> Option<String> + Send + Sync + 'static,
     R: AsyncBufRead + Unpin,
     W: AsyncWrite + Unpin + Send + 'static,
@@ -70,7 +71,7 @@ where
     let _ = tokio::time::timeout(GRACE, writer).await;
 }
 
-impl<T: Fn() -> Option<String> + Send + Sync> Bridge<T> {
+impl<U: Fn() -> String + Send + Sync, T: Fn() -> Option<String> + Send + Sync> Bridge<U, T> {
     /// Sends one message and hands back what comes of it; a request always gets an answer.
     async fn pass(&self, msg: Value) {
         if let Err(why) = self.exchange(&msg).await {
@@ -105,7 +106,7 @@ impl<T: Fn() -> Option<String> + Send + Sync> Bridge<T> {
             if let Some(token) = (self.token)() {
                 let mut q = self
                     .http
-                    .post(&self.url)
+                    .post((self.url)())
                     .bearer_auth(token)
                     .header("content-type", "application/json")
                     .header("accept", "application/json, text/event-stream");
@@ -169,7 +170,7 @@ impl<T: Fn() -> Option<String> + Send + Sync> Bridge<T> {
 
     async fn goodbye(&self) {
         if let (Some(s), Some(token)) = (self.session.lock().await.clone(), (self.token)()) {
-            let q = self.http.delete(&self.url).bearer_auth(token).header("mcp-session-id", s).timeout(Duration::from_secs(2));
+            let q = self.http.delete((self.url)()).bearer_auth(token).header("mcp-session-id", s).timeout(Duration::from_secs(2));
             let _ = q.send().await;
         }
     }

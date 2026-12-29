@@ -353,6 +353,9 @@ impl Core {
     /// Builds the core and starts the MCP server on 127.0.0.1:`mcp_port`.
     pub async fn start(cfg: CoreConfig, notifier: Arc<dyn Notifier>) -> Result<Core> {
         let core = Self::build(cfg, notifier);
+        // before anything can open a browser or sync a profile
+        #[cfg(not(unix))]
+        core.close_left_running().await;
         let mut opts = McpServerOptions::new(
             core.inner.cfg.mcp_port,
             core.inner.cfg.mcp_token.clone(),
@@ -375,6 +378,20 @@ impl Core {
         let sweep = tokio::spawn(async move { c.sweep_clear_leftovers(None).await });
         *core.inner.startup_sweep.lock().unwrap() = Some(sweep);
         Ok(core)
+    }
+
+    /// Closes browsers a crashed or killed app left behind. On macOS and Linux they end by
+    /// themselves when the debugging pipe closes.
+    #[cfg(not(unix))]
+    async fn close_left_running(&self) {
+        let list = self.inner.profiles.list().unwrap_or_default();
+        let closing = list.into_iter().map(|i| {
+            let dir = self.inner.profiles.user_data_dir(&i.id);
+            async move { crate::engine::launcher::close_left_running(&dir).await.then_some(i.name) }
+        });
+        for name in futures_util::future::join_all(closing).await.into_iter().flatten() {
+            self.inner.log(LogLevel::Warn, format!("closed the browser of {name}, left running when the app ended unexpectedly"));
+        }
     }
 
     fn build(cfg: CoreConfig, notifier: Arc<dyn Notifier>) -> Core {

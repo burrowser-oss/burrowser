@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AppWindow, ChevronLeft, CircleAlert, CircleCheck, EyeOff, Info, Plus, X } from 'lucide-react'
+import { AppWindow, ChevronLeft, CircleAlert, CircleCheck, EyeOff, Info, Plus, Undo2, X } from 'lucide-react'
 import { api, errorText, isSignInCancel, type IdentityDetail as Detail, type ProxyTestResult } from '../bridge'
 import { Avatar, Dialog, Skeleton, StatusPill } from '../components/ui'
 import {
@@ -26,7 +26,7 @@ import { useApp } from '../store'
 import { ProfileExport } from '../components/ProfileExport'
 import { DeleteCloudCopy, ProfileSync } from '../components/ProfileSync'
 import { ProxyFields, ProxyModeTabs } from '../components/proxy'
-import { CloseText } from './Browsers'
+import { CloseText, canHandBack } from './Browsers'
 
 export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: () => void; backLabel: string }) {
   const { identities, browsers, snap, toast, setIdentities, waitForEngine } = useApp()
@@ -65,10 +65,12 @@ export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: 
   return (
     <div className="scroll">
       <div className="page">
-        <button className="bw-btn bw-btn--ghost bw-btn--sm back" onClick={onBack}>
-          <ChevronLeft />
-          {backLabel}
-        </button>
+        <div className="backbar">
+          <button className="bw-btn bw-btn--ghost bw-btn--sm back" onClick={onBack}>
+            <ChevronLeft />
+            {backLabel}
+          </button>
+        </div>
 
         {err && (
           <div className="err-panel" role="alert" style={{ marginTop: 16 }}>
@@ -138,6 +140,17 @@ export function IdentityDetail({ id, onBack, backLabel }: { id: string; onBack: 
                   >
                     <AppWindow />
                     {t('browsers.openWindow')}
+                  </button>
+                )}
+                {running && canHandBack(snap?.handoff, browser.sessionId) && (
+                  <button
+                    className="bw-btn bw-btn--primary"
+                    onClick={() => void act('back', () => api.handoffDone(), t('browsers.failed.tuck', { name }))}
+                    aria-busy={busy === 'back' || undefined}
+                    disabled={busy === 'back'}
+                  >
+                    <Undo2 />
+                    {t('handoff.handBack')}
                   </button>
                 )}
                 {running && browser.shown && view?.status !== 'needs' && (

@@ -132,8 +132,7 @@ export function Menu({
       const list = items()
       const i = list.indexOf(document.activeElement as HTMLElement)
       const typing = document.activeElement instanceof HTMLInputElement
-      if (e.key === 'Escape') close()
-      else if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault()
         list[(i + 1) % list.length]?.focus()
       } else if (e.key === 'ArrowUp') {
@@ -142,16 +141,24 @@ export function Menu({
       } else if (e.key === 'Home' && !typing) list[0]?.focus()
       else if (e.key === 'End' && !typing) list[list.length - 1]?.focus()
     }
+    // caught before a dialog around the menu sees it: Escape closes only the menu
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      close()
+    }
     const onDown = (e: MouseEvent) => {
       if (!pop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false)
     }
     // a fixed popover would stay behind while its list scrolls away
     const onScroll = (e: Event) => fixed && !pop.current?.contains(e.target as Node) && setOpen(false)
     document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onEscape, true)
     document.addEventListener('mousedown', onDown)
     document.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onEscape, true)
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('scroll', onScroll, true)
     }
@@ -183,6 +190,8 @@ export interface ToastMsg {
   tone: 'success' | 'warning' | 'error'
   title: string
   body?: string
+  /** Tells of the engine download: goes away once the engine is ready. */
+  about?: 'engine'
 }
 
 export function Toasts({ items, dismiss }: { items: ToastMsg[]; dismiss: (id: number) => void }) {

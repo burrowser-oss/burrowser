@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { ChevronLeft, CircleAlert, Pencil, Trash2 } from 'lucide-react'
+import { AgentGlyph } from '../components/agents'
 import { DownloadRow } from '../components/projects'
 import { api, errorText, isSignInCancel, type RunOutcome, type RunRecord, type TaskInput, type TaskView } from '../bridge'
 import { SaveTaskSheet } from '../components/SaveTaskSheet'
@@ -203,7 +204,10 @@ export function TaskDetail({
           </div>
           <div className="setting">
             <div className="setting__label task-about__k">{t('task.about.agent')}</div>
-            <div className="grow">{agentName(task.agent, agents)}</div>
+            <div className="grow row" style={{ gap: 8 }}>
+              <AgentGlyph agent={{ id: task.agent, installed: true }} />
+              {agentName(task.agent, agents)}
+            </div>
           </div>
           {project && (
             <div className="setting">

@@ -1,3 +1,4 @@
+import { osKey } from '../lib/os'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Camera,
@@ -25,7 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, errorText, type BrowserView, type ChatScope, type ProjectView } from '../bridge'
-import { AgentGlyph } from '../components/agents'
+import { AgentAvatar, AgentGlyph } from '../components/agents'
 import { EyesGlyph, SleepingBurrow } from '../components/brand'
 import { SaveTaskSheet, newTaskInput } from '../components/SaveTaskSheet'
 import { HandoffBanner, HandoffDialog } from '../components/handoff'
@@ -438,7 +439,7 @@ export function Chat({ onGoAgents }: { onGoAgents: () => void }) {
             ))}
             {thread.running && items[items.length - 1]?.kind === 'user' && (
               <div className="bw-msg bw-msg--agent">
-                <AgentAvatar name={thread.agent} />
+                <AgentAvatar name={thread.agent} agents={agents} />
                 <div className="typing" aria-label={t('chat.starting', { agent: thread.agent })}>
                   <span />
                   <span />
@@ -623,7 +624,7 @@ function ProjectMenu({
       ) : (
         <button role="menuitem" className="pop__item" onClick={onReveal}>
           <FolderOpen size={16} />
-          <span className="grow">{t('projects.showInFinder')}</span>
+          <span className="grow">{t(osKey('projects.showInFinder'))}</span>
         </button>
       )}
       <div className="pop__sep" role="separator" />
@@ -644,15 +645,6 @@ function ProjectMenu({
         <div className="pop__note pop__note--wrap">{t('chat.project.stays', { name: current.name })}</div>
       )}
     </>
-  )
-}
-
-function AgentAvatar({ name }: { name: string }) {
-  return (
-    <span className="bw-avatar bw-avatar--sm" style={{ background: 'var(--bw-surface-inverse)', color: 'var(--bw-text-inverse)' }} aria-hidden="true">
-      {/* i18n-ignore: an initial, not text */}
-      {name.charAt(0).toUpperCase() || 'A'}
-    </span>
   )
 }
 
@@ -688,13 +680,14 @@ function ThreadItem({
   onNeeds: () => void
 }) {
   const { lang, t } = useI18n()
+  const { agents } = useApp()
   switch (it.kind) {
     case 'user':
       return <div className="bw-msg bw-msg--user msg-body">{it.text}</div>
     case 'agent':
       return (
         <div className="bw-msg bw-msg--agent">
-          <AgentAvatar name={it.agent} />
+          <AgentAvatar name={it.agent} agents={agents} />
           <div>
             <div className="bw-msg__who">
               {it.agent}

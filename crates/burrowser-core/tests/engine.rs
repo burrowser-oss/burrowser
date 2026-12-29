@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use burrowser_core::engine::kernel::resolve_kernel_path;
 use burrowser_core::engine::launcher::{
-    build_args, classify_exit, launch_with_retry, parse_devtools_active_port, poll_devtools_active_port, DebugTransport,
+    close_left_running, build_args, classify_exit, launch_with_retry, parse_devtools_active_port, poll_devtools_active_port, DebugTransport,
     LaunchSpec, StderrTail,
 };
 use burrowser_core::engine::persona::{
@@ -370,6 +370,7 @@ fn launcher_args_follow_the_kernel_conventions() {
         "--fp-product-name=Burrowser",
         "--no-first-run",
         "--no-default-browser-check",
+        "--hide-crash-restore-bubble",
         "--lang=en",
     ] {
         assert!(a.iter().any(|x| x == want), "missing {want} in {a:?}");
@@ -392,7 +393,8 @@ fn stderr_tail_keeps_the_last_4_kb() {
 #[test]
 fn exit_classification_matches_kernel_messages() {
     let lic = classify_exit("[1:1:ERROR:fp_license.cc(334)] fp-license: invalid or expired license token; refusing to start.\n");
-    assert!(matches!(lic, CoreError::LicenseRejected(_)));
+    // without the log line's process ids, time and source file: people read this
+    assert!(matches!(&lic, CoreError::LicenseRejected(m) if m == "invalid or expired license token; refusing to start."), "{lic}");
     let miss = classify_exit("fp-license: missing license token; refusing to start.");
     assert!(matches!(miss, CoreError::LicenseRejected(_)));
     let mi = classify_exit("fp-license: concurrent instance limit (1) reached; refusing to start.");
@@ -599,4 +601,52 @@ fn how_a_session_end_is_reported() {
     assert!(crashed(None, true, Some(false)));
     assert!(!crashed(None, true, Some(true)));
     assert!(crashed(None, true, None), "unknown status counts as a crash");
+}
+
+// A browser left running by an app that crashed or was killed (Windows, where nothing closes it).
+
+/// A browser endpoint that notes the CDP methods it gets and hangs up on `Browser.close`.
+async fn fake_browser(dir: &std::path::Path) -> tokio::task::JoinHandle<Vec<String>> {
+    use futures_util::{SinkExt, StreamExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    std::fs::write(dir.join("DevToolsActivePort"), format!("{}\n/devtools/browser/abc", l.local_addr().unwrap().port())).unwrap();
+    tokio::spawn(async move {
+        let mut got = vec![];
+        // the first connection may only look whether anything listens
+        while let Ok((s, _)) = l.accept().await {
+            let Ok(mut ws) = tokio_tungstenite::accept_async(s).await else { continue };
+            while let Some(Ok(m)) = ws.next().await {
+                let Ok(v) = serde_json::from_str::<serde_json::Value>(m.to_text().unwrap_or("")) else { continue };
+                got.push(v["method"].as_str().unwrap_or("").to_string());
+                let _ = ws.send(tokio_tungstenite::tungstenite::Message::text(format!("{{\"id\":{},\"result\":{{}}}}", v["id"]))).await;
+                if got.last().is_some_and(|m| m == "Browser.close") {
+                    let _ = ws.close(None).await;
+                    return got;
+                }
+            }
+        }
+        got
+    })
+}
+
+#[tokio::test]
+async fn a_browser_left_running_is_closed_the_clean_way() {
+    let dir = tempfile::tempdir().unwrap();
+    let browser = fake_browser(dir.path()).await;
+    assert!(close_left_running(dir.path()).await);
+    let got = tokio::time::timeout(std::time::Duration::from_secs(5), browser).await.unwrap().unwrap();
+    assert_eq!(got.last().map(String::as_str), Some("Browser.close"));
+    assert!(!dir.path().join("DevToolsActivePort").exists());
+}
+
+#[tokio::test]
+async fn a_port_file_of_a_browser_that_is_gone_is_only_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(!close_left_running(dir.path()).await);
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    std::fs::write(dir.path().join("DevToolsActivePort"), format!("{port}\n/devtools/browser/abc")).unwrap();
+    let t = std::time::Instant::now();
+    assert!(!close_left_running(dir.path()).await);
+    assert!(t.elapsed() < std::time::Duration::from_secs(1));
+    assert!(!dir.path().join("DevToolsActivePort").exists());
 }
